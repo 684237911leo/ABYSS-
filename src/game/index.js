@@ -1,12 +1,15 @@
 import { initWorldView } from './world-view.js';
 import { initPlayerSystem } from './player-system.js';
-import { initCombatSystem } from './combat-system.js';
 import { initProgressionSystem } from './progression-system.js';
+import { initRoomSystem } from './room-system.js';
 
-// Системы получают только bus и content. Друг друга не импортируют.
+const SYSTEMS = [
+  initWorldView,
+  initPlayerSystem,
+  initProgressionSystem,
+  initRoomSystem,
+];
+
 export function registerSystems(ctx) {
-  initWorldView(ctx);
-  initPlayerSystem(ctx);
-  initCombatSystem(ctx);
-  initProgressionSystem(ctx);
+  for (const init of SYSTEMS) init(ctx);
 }

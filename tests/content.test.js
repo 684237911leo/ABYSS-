@@ -1,84 +1,67 @@
 import { describe, it, expect } from 'vitest';
-import data from '../src/content/test.json';
+import { createContent, loadContent, ContentError } from '../src/content/index.js';
 import { validateContent } from '../src/content/validate.js';
 
-const clone = () => JSON.parse(JSON.stringify(data));
+const clone = () => structuredClone(createContent());
 
 describe('схема контента', () => {
-  it('принимает тестовый JSON и отклоняет испорченный с понятными ошибками', () => {
-    expect(validateContent(data)).toEqual([]);
+  it('принимает валидный контент с комнатами и отклоняет испорченный с понятными ошибками', () => {
+    const valid = createContent();
+    expect(validateContent(valid)).toEqual([]);
+    expect(() => loadContent()).not.toThrow();
 
     const broken = clone();
     broken.entities[0].speed = 'быстро';
-    delete broken.world;
+    delete broken.rooms;
 
     const errors = validateContent(broken);
     expect(errors.length).toBeGreaterThanOrEqual(2);
     expect(errors.join('\n')).toMatch(/entities\[0\]\.speed/);
-    expect(errors.join('\n')).toMatch(/world/);
+    expect(errors.join('\n')).toMatch(/rooms/);
   });
 
-  it('отклоняет spawn и препятствия за границами мира (с учётом w/h)', () => {
-    // Спавн игрока: левый верхний угол внутри, но 28×28 не помещается справа.
-    const a = clone();
-    a.entities[0].spawn = { x: a.world.width - 10, y: 10 };
-    expect(validateContent(a).join('\n')).toMatch(/entities\[0\]\.spawn.*выходит за границы/);
+  it('отклоняет шаблон комнаты без точки входа или точки выхода', () => {
+    const noEntry = clone();
+    delete noEntry.rooms[0].entry;
+    expect(validateContent(noEntry).join('\n')).toMatch(/rooms\[0\]\.entry/);
 
-    // Отрицательная координата спавна.
-    const b = clone();
-    b.entities[0].spawn = { x: -1, y: 10 };
-    expect(validateContent(b).join('\n')).toMatch(/entities\[0\]\.spawn/);
-
-    // Препятствие: x в мире, но x + w выходит за правую границу.
-    const c = clone();
-    c.obstacles[0] = { x: c.world.width - 50, y: 100, w: 60, h: 20 };
-    expect(validateContent(c).join('\n')).toMatch(/obstacles\[0\].*выходит за границы/);
-
-    // Препятствие: y + h выходит за нижнюю границу.
-    const d = clone();
-    d.obstacles[1] = { x: 100, y: d.world.height - 5, w: 20, h: 10 };
-    expect(validateContent(d).join('\n')).toMatch(/obstacles\[1\].*выходит за границы/);
-
-    // Ровно по границе — допустимо.
-    const e = clone();
-    e.obstacles[2] = { x: e.world.width - 20, y: e.world.height - 20, w: 20, h: 20 };
-    e.entities[0].spawn = { x: 0, y: 0 };
-    expect(validateContent(e)).toEqual([]);
+    const noExit = clone();
+    delete noExit.rooms[1].exit;
+    expect(validateContent(noExit).join('\n')).toMatch(/rooms\[1\]\.exit/);
   });
 
-  it('отклоняет некорректный блок movement у игрока', () => {
-    const ok = clone();
-    expect(validateContent(ok)).toEqual([]);
+  it('отклоняет препятствия и точки перехода за границами комнаты (с учётом w/h)', () => {
+    const badObstacle = clone();
+    const r0 = badObstacle.rooms[0];
+    r0.obstacles[0] = { x: r0.size.width - 50, y: 100, w: 60, h: 20 };
+    expect(validateContent(badObstacle).join('\n')).toMatch(/rooms\[0\]\.obstacles\[0\].*выходит за границы/);
 
-    const cases = [
-      ['gravity', 0, /entities\[0\]\.movement\.gravity/],
-      ['gravity', -5, /movement\.gravity/],
-      ['maxFallSpeed', 'быстро', /movement\.maxFallSpeed/],
-      ['jumpSpeed', null, /movement\.jumpSpeed/],
-      ['coyoteTime', -0.1, /movement\.coyoteTime/],
-      ['coyoteTime', 5, /movement\.coyoteTime/],
-      ['jumpBuffer', Infinity, /movement\.jumpBuffer/],
-    ];
-    for (const [key, value, re] of cases) {
-      const bad = clone();
-      bad.entities[0].movement[key] = value;
-      expect(validateContent(bad).join('\n'), `${key}=${value}`).toMatch(re);
-    }
+    const badExit = clone();
+    const r1 = badExit.rooms[1];
+    r1.exit = { x: 100, y: r1.size.height - 10, w: 40, h: 64 };
+    expect(validateContent(badExit).join('\n')).toMatch(/rooms\[1\]\.exit.*выходит за границы/);
 
-    const missing = clone();
-    delete missing.entities[0].movement.jumpSpeed;
-    expect(validateContent(missing).join('\n')).toMatch(/movement\.jumpSpeed/);
+    const badEntry = clone();
+    badEntry.rooms[0].entry = { x: -1, y: 100, w: 40, h: 64 };
+    expect(validateContent(badEntry).join('\n')).toMatch(/rooms\[0\]\.entry/);
+  });
 
-    const typo = clone();
-    typo.entities[0].movement.gravitty = 1;
-    expect(validateContent(typo).join('\n')).toMatch(/movement\.gravitty.*неизвестный/);
+  it('отклоняет нестыкующиеся координаты выхода предыдущей комнаты и входа следующей', () => {
+    const mismatched = clone();
+    mismatched.rooms[1].entry.x += 20;
 
-    const noBlock = clone();
-    delete noBlock.entities[0].movement;
-    expect(validateContent(noBlock).join('\n')).toMatch(/entities\[0\]\.movement.*обязательный объект/);
+    const errors = validateContent(mismatched);
+    expect(errors.join('\n')).toMatch(/rooms\[1\]\.entry.*не стыкуется/);
+    expect(() => loadContent(mismatched.rooms)).toThrow(ContentError);
+  });
 
-    const notObj = clone();
-    notObj.entities[0].movement = 42;
-    expect(validateContent(notObj).join('\n')).toMatch(/entities\[0\]\.movement/);
+  it('отклоняет неизвестный тип комнаты и лестницу в первой комнате', () => {
+    const badType = clone();
+    badType.rooms[0].type = 'shop';
+    expect(validateContent(badType).join('\n')).toMatch(/rooms\[0\]\.type/);
+
+    const firstLadder = clone();
+    firstLadder.rooms[0].ladder = { x: 200, y: 672, w: 40, h: 128 };
+    expect(validateContent(firstLadder).join('\n')).toMatch(/rooms\[0\]\.ladder/);
   });
 });

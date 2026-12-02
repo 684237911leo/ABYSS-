@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import data from '../src/content/test.json';
+import { loadContent } from '../src/content/index.js';
 import { createBody, stepBody } from '../src/game/movement.js';
 
 const DT = 1 / 60;
+const data = loadContent();
 const def = data.entities.find((e) => e.role === 'player');
 const P = { speed: def.speed, ...def.movement };
 const IDLE = { x: 0, aPressed: false };
@@ -68,7 +69,6 @@ describe('физика платформера', () => {
   });
 
   it('удар головой о потолок обнуляет вертикальную скорость', () => {
-    // Макушка на y=972, низ потолка на y=940: зазор 32 px, а прыжок поднял бы на ~105 px.
     const ceiling = [{ x: 0, y: 920, w: 400, h: 20 }];
     const world = { width: 400, height: 1000 };
     const b = run(bodyAt(100, 1000 - def.size.h), 5, IDLE, ceiling, world);
@@ -79,11 +79,11 @@ describe('физика платформера', () => {
       stepBody(b, IDLE, P, ceiling, world, DT);
       if (!bumped && b.y === 940) {
         bumped = true;
-        expect(b.vy).toBe(0); // в момент удара скорость обнулена, а не отрицательна
+        expect(b.vy).toBe(0);
       }
     }
     expect(bumped).toBe(true);
-    expect(b.grounded).toBe(true); // после удара упало обратно на пол
+    expect(b.grounded).toBe(true);
   });
 
   it('койот-тайм: прыжок разрешён вскоре после схода с края, но не позже окна', () => {
@@ -98,26 +98,27 @@ describe('физика платформера', () => {
     };
 
     const ok = leaveLedge();
-    run(ok, 3, IDLE, ledge, world); // 3 тика в воздухе < 0.1 c
+    run(ok, 3, IDLE, ledge, world);
     const ev = stepBody(ok, PRESS, P, ledge, world, DT);
     expect(ev.jumped).toBe(true);
     expect(ok.vy).toBeLessThan(0);
-    // Второго прыжка в воздухе нет.
     run(ok, 2, IDLE, ledge, world);
     expect(stepBody(ok, PRESS, P, ledge, world, DT).jumped).toBe(false);
 
     const late = leaveLedge();
-    run(late, 12, IDLE, ledge, world); // 12 тиков = 0.2 c > окна
+    run(late, 12, IDLE, ledge, world);
     expect(stepBody(late, PRESS, P, ledge, world, DT).jumped).toBe(false);
     expect(late.vy).toBeGreaterThan(0);
   });
 
   it('буфер прыжка: нажатие незадолго до приземления срабатывает при касании земли', () => {
-    const fall = () => bodyAt(100, 880); // 92 px до пола
-    // Контроль: когда тело впервые окажется на земле без нажатий.
+    const fall = () => bodyAt(100, 880);
     const probe = fall();
     let T = 0;
-    while (!probe.grounded) { stepBody(probe, IDLE, P, [], WORLD, DT); T++; }
+    while (!probe.grounded) {
+      stepBody(probe, IDLE, P, [], WORLD, DT);
+      T++;
+    }
 
     const withPressAt = (tick) => {
       const b = fall();
@@ -129,17 +130,17 @@ describe('физика платформера', () => {
       return { b, jumpedTick };
     };
 
-    const early = withPressAt(T - 3); // внутри окна 0.12 c (~7 тиков)
-    expect(early.jumpedTick).toBe(T + 1); // прыжок сразу после приземления
+    const early = withPressAt(T - 3);
+    expect(early.jumpedTick).toBe(T + 1);
     expect(early.b.vy).toBeLessThan(0);
 
-    const tooEarly = withPressAt(T - 15); // вне окна
+    const tooEarly = withPressAt(T - 15);
     expect(tooEarly.jumpedTick).toBe(-1);
     expect(tooEarly.b.grounded).toBe(true);
   });
 
   it('тело, прижатое к стене с дробными координатами, не выталкивается на другую сторону', () => {
-    const wall = [{ x: 100.3, y: 0, w: 20, h: 1000 }]; // стена от потолка до пола
+    const wall = [{ x: 100.3, y: 0, w: 20, h: 1000 }];
     const b = bodyAt(60, 40);
     let maxX = 0;
     for (let i = 0; i < 120; i++) {
@@ -147,7 +148,7 @@ describe('физика платформера', () => {
       maxX = Math.max(maxX, b.x + b.w);
     }
     expect(maxX).toBeLessThanOrEqual(100.3 + 1e-6);
-    expect(b.x + b.w).toBeCloseTo(100.3, 6); // прижато к стене
-    expect(b.y + b.h).toBeCloseTo(WORLD.height, 6); // упало до пола вдоль стены, не «взлетело»
+    expect(b.x + b.w).toBeCloseTo(100.3, 6);
+    expect(b.y + b.h).toBeCloseTo(WORLD.height, 6);
   });
 });
