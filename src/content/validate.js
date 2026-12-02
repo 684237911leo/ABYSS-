@@ -1,7 +1,27 @@
-export const CONTENT_SCHEMA_VERSION = 1;
+export const CONTENT_SCHEMA_VERSION = 2;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const num = (v, min = -Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= min;
+const positive = (v) => num(v) && v > 0;
+
+// Параметры движения платформера. Окна допуска — в секундах, разумный предел 1 с.
+const MOVEMENT_RULES = {
+  gravity:      { ok: positive,                          hint: 'число > 0 (px/с²)' },
+  maxFallSpeed: { ok: positive,                          hint: 'число > 0 (px/с)' },
+  jumpSpeed:    { ok: positive,                          hint: 'число > 0 (px/с)' },
+  coyoteTime:   { ok: (v) => num(v, 0) && v <= 1,        hint: 'число от 0 до 1 (с)' },
+  jumpBuffer:   { ok: (v) => num(v, 0) && v <= 1,        hint: 'число от 0 до 1 (с)' },
+};
+
+function validateMovement(m, path, err) {
+  if (!isObj(m)) return err(path, `обязательный объект {${Object.keys(MOVEMENT_RULES).join(', ')}}`);
+  for (const [k, rule] of Object.entries(MOVEMENT_RULES)) {
+    if (!rule.ok(m[k])) err(`${path}.${k}`, `ожидалось ${rule.hint}, получено ${JSON.stringify(m[k])}`);
+  }
+  for (const k of Object.keys(m)) {
+    if (!(k in MOVEMENT_RULES)) err(`${path}.${k}`, 'неизвестный параметр движения');
+  }
+}
 
 // Прямоугольник {x, y, w, h} целиком внутри мира [0..W] x [0..H].
 const insideWorld = (r, W, H) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H;
@@ -41,6 +61,7 @@ export function validateContent(d) {
       const sizeOk = isObj(en.size) && num(en.size.w, 1) && num(en.size.h, 1);
       if (!sizeOk) err(`${p}.size`, 'ожидалось {w, h} > 0');
       if (!num(en.speed, 0)) err(`${p}.speed`, 'ожидалось число ≥ 0');
+      if (en.role === 'player' || en.movement !== undefined) validateMovement(en.movement, `${p}.movement`, err);
       if (typeof en.color !== 'string') err(`${p}.color`, 'ожидалась строка');
       const spawnOk = isObj(en.spawn) && num(en.spawn.x) && num(en.spawn.y);
       if (!spawnOk) err(`${p}.spawn`, 'ожидалось {x, y}');

@@ -45,4 +45,40 @@ describe('схема контента', () => {
     e.entities[0].spawn = { x: 0, y: 0 };
     expect(validateContent(e)).toEqual([]);
   });
+
+  it('отклоняет некорректный блок movement у игрока', () => {
+    const ok = clone();
+    expect(validateContent(ok)).toEqual([]);
+
+    const cases = [
+      ['gravity', 0, /entities\[0\]\.movement\.gravity/],
+      ['gravity', -5, /movement\.gravity/],
+      ['maxFallSpeed', 'быстро', /movement\.maxFallSpeed/],
+      ['jumpSpeed', null, /movement\.jumpSpeed/],
+      ['coyoteTime', -0.1, /movement\.coyoteTime/],
+      ['coyoteTime', 5, /movement\.coyoteTime/],
+      ['jumpBuffer', Infinity, /movement\.jumpBuffer/],
+    ];
+    for (const [key, value, re] of cases) {
+      const bad = clone();
+      bad.entities[0].movement[key] = value;
+      expect(validateContent(bad).join('\n'), `${key}=${value}`).toMatch(re);
+    }
+
+    const missing = clone();
+    delete missing.entities[0].movement.jumpSpeed;
+    expect(validateContent(missing).join('\n')).toMatch(/movement\.jumpSpeed/);
+
+    const typo = clone();
+    typo.entities[0].movement.gravitty = 1;
+    expect(validateContent(typo).join('\n')).toMatch(/movement\.gravitty.*неизвестный/);
+
+    const noBlock = clone();
+    delete noBlock.entities[0].movement;
+    expect(validateContent(noBlock).join('\n')).toMatch(/entities\[0\]\.movement.*обязательный объект/);
+
+    const notObj = clone();
+    notObj.entities[0].movement = 42;
+    expect(validateContent(notObj).join('\n')).toMatch(/entities\[0\]\.movement/);
+  });
 });
