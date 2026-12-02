@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "world": { "width": 1600, "height": 1000 },
+  "entities": [
+    {
+      "id": "test_entity_01",
+      "role": "player",
+      "size": { "w": 28, "h": 28 },
+      "speed": 180,
+      "color": "#4fc3f7",
+      "spawn": { "x": 800, "y": 500 }
+    }
+  ],
+  "obstacles": [
+    { "x": 600, "y": 300, "w": 160, "h": 40 },
+    { "x": 1000, "y": 520, "w": 40, "h": 220 },
+    { "x": 300, "y": 700, "w": 220, "h": 60 }
+  ]
+}
