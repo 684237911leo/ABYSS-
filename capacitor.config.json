@@ -1,0 +1,8 @@
+{
+  "appId": "com.abyss.game",
+  "appName": "ABYSS",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
