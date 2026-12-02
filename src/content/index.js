@@ -1,4 +1,5 @@
 import baseData from './test.json';
+import enemiesData from './enemies.json';
 import safeEntry from './rooms/safe_entry.json';
 import trapCorridor from './rooms/trap_corridor.json';
 import combatHall from './rooms/combat_hall.json';
@@ -23,16 +24,17 @@ export function buildFloor(templates = DEFAULT_ROOM_SEQUENCE) {
   return templates.map((tpl) => structuredClone(tpl));
 }
 
-export function createContent(templates = DEFAULT_ROOM_SEQUENCE) {
+export function createContent(templates = DEFAULT_ROOM_SEQUENCE, enemies = enemiesData) {
   return {
     schemaVersion: CONTENT_SCHEMA_VERSION,
     entities: structuredClone(baseData.entities),
+    enemies: structuredClone(enemies),
     rooms: buildFloor(templates),
   };
 }
 
-export function loadContent(templates = DEFAULT_ROOM_SEQUENCE) {
-  const content = createContent(templates);
+export function loadContent(templates = DEFAULT_ROOM_SEQUENCE, enemies = enemiesData) {
+  const content = createContent(templates, enemies);
   const errors = validateContent(content);
   if (errors.length) throw new ContentError(errors);
   return content;

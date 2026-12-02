@@ -49,16 +49,17 @@ function moveY(b, dy, solids, world) {
 export function stepBody(b, input, p, solids, world, dt) {
   const wasGrounded = b.grounded;
   let jumped = false;
+  const jumpPressed = Boolean(input.jumpPressed ?? input.aPressed);
 
   // Прыжок: нажатие сейчас или запомненное в буфере; разрешён на земле или в окне койота.
-  const wantJump = input.aPressed || b.buffer > 0;
+  const wantJump = jumpPressed || b.buffer > 0;
   if (wantJump && (b.grounded || b.coyote > 0)) {
     b.vy = -p.jumpSpeed;
     b.buffer = 0;
     b.coyote = 0;
     b.grounded = false;
     jumped = true;
-  } else if (input.aPressed) {
+  } else if (jumpPressed) {
     b.buffer = p.jumpBuffer;
   } else {
     b.buffer = Math.max(0, b.buffer - dt);
@@ -82,4 +83,40 @@ export function stepBody(b, input, p, solids, world, dt) {
   b.coyote = b.grounded ? p.coyoteTime : Math.max(0, b.coyote - dt);
 
   return { jumped, landed: !wasGrounded && b.grounded };
+}
+
+// Есть ли опора под точкой (probeX, footY): пол комнаты или верх платформы.
+export function hasFloorAt(probeX, footY, solids, world) {
+  if (probeX < 0 || probeX > world.width) return false;
+  if (footY >= world.height - 1) return true;
+  const eps = 2;
+  for (const s of solids) {
+    if (probeX >= s.x && probeX <= s.x + s.w && Math.abs(s.y - footY) <= eps) return true;
+  }
+  return false;
+}
+
+// Шаг патрулирующего врага на базе stepBody: разворот у края опоры и у стены.
+export function stepPatrol(body, dir, params, solids, world, dt) {
+  let nextDir = dir >= 0 ? 1 : -1;
+  let turned = false;
+
+  if (body.grounded) {
+    const probeX = nextDir > 0 ? body.x + body.w + 1 : body.x - 1;
+    const footY = body.y + body.h;
+    if (!hasFloorAt(probeX, footY, solids, world)) {
+      nextDir = -nextDir;
+      turned = true;
+    }
+  }
+
+  const prevX = body.x;
+  stepBody(body, { x: nextDir, jumpPressed: false }, params, solids, world, dt);
+
+  if (!turned && dt > 0 && params.speed > 0 && Math.abs(body.x - prevX) < 1e-6) {
+    nextDir = -nextDir;
+    turned = true;
+  }
+
+  return { dir: nextDir, turned };
 }

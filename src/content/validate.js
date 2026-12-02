@@ -1,4 +1,4 @@
-export const CONTENT_SCHEMA_VERSION = 3;
+export const CONTENT_SCHEMA_VERSION = 4;
 
 export const ROOM_TYPES = Object.freeze(['combat', 'trap', 'puzzle', 'safe']);
 
@@ -15,6 +15,14 @@ const MOVEMENT_RULES = {
   jumpBuffer:   { ok: (v) => num(v, 0) && v <= 1, hint: 'число от 0 до 1 (с)' },
 };
 
+const ATTACK_RULES = {
+  range:    { ok: positive,        hint: 'число > 0 (px)' },
+  height:   { ok: positive,        hint: 'число > 0 (px)' },
+  duration: { ok: positive,        hint: 'число > 0 (с)' },
+  cooldown: { ok: (v) => num(v, 0), hint: 'число ≥ 0 (с)' },
+  damage:   { ok: positive,        hint: 'число > 0' },
+};
+
 function validateMovement(m, path, err) {
   if (!isObj(m)) return err(path, `обязательный объект {${Object.keys(MOVEMENT_RULES).join(', ')}}`);
   for (const [k, rule] of Object.entries(MOVEMENT_RULES)) {
@@ -23,6 +31,61 @@ function validateMovement(m, path, err) {
   for (const k of Object.keys(m)) {
     if (!(k in MOVEMENT_RULES)) err(`${path}.${k}`, 'неизвестный параметр движения');
   }
+}
+
+function validateAttack(a, path, err) {
+  if (!isObj(a)) return err(path, `обязательный объект {${Object.keys(ATTACK_RULES).join(', ')}}`);
+  for (const [k, rule] of Object.entries(ATTACK_RULES)) {
+    if (!rule.ok(a[k])) err(`${path}.${k}`, `ожидалось ${rule.hint}, получено ${JSON.stringify(a[k])}`);
+  }
+  for (const k of Object.keys(a)) {
+    if (!(k in ATTACK_RULES)) err(`${path}.${k}`, 'неизвестный параметр атаки');
+  }
+}
+
+function validateEnemyDefs(enemies, err) {
+  const map = new Map();
+  if (!Array.isArray(enemies)) {
+    err('enemies', 'обязательный массив описаний врагов');
+    return map;
+  }
+
+  enemies.forEach((en, i) => {
+    const p = `enemies[${i}]`;
+    if (!isObj(en)) {
+      err(p, 'ожидался объект описания врага');
+      return;
+    }
+
+    if (typeof en.id !== 'string' || !en.id) {
+      err(`${p}.id`, 'ожидалась непустая строка');
+    } else if (map.has(en.id)) {
+      err(`${p}.id`, `дубликат "${en.id}"`);
+    } else {
+      map.set(en.id, en);
+    }
+
+    if (!positive(en.health)) {
+      err(`${p}.health`, `ожидалось число > 0, получено ${JSON.stringify(en.health)}`);
+    }
+    if (!num(en.speed, 0)) {
+      err(`${p}.speed`, 'ожидалось число ≥ 0');
+    }
+    if (!num(en.damage, 0)) {
+      err(`${p}.damage`, 'ожидалось число ≥ 0');
+    }
+    if (!isObj(en.size) || !num(en.size.w, 1) || !num(en.size.h, 1)) {
+      err(`${p}.size`, 'ожидалось {w, h} > 0');
+    }
+    if (typeof en.color !== 'string' || !en.color) {
+      err(`${p}.color`, 'ожидалась непустая строка');
+    }
+    if (en.invulnTime !== undefined && !num(en.invulnTime, 0)) {
+      err(`${p}.invulnTime`, 'ожидалось число ≥ 0');
+    }
+  });
+
+  return map;
 }
 
 // Прямоугольник {x, y, w, h} целиком внутри области [0..W] x [0..H].
@@ -41,7 +104,7 @@ function validateRect(r, path, W, H, sizeOk, err, label = 'прямоуголь�
   return true;
 }
 
-function validateRoom(room, index, roomIds, prevRoom, err) {
+function validateRoom(room, index, roomIds, prevRoom, enemyMap, err) {
   const p = `rooms[${index}]`;
   if (!isObj(room)) {
     err(p, 'ожидался объект комнаты');
@@ -105,6 +168,40 @@ function validateRoom(room, index, roomIds, prevRoom, err) {
       validateRect(o, `${p}.obstacles[${i}]`, W, H, sizeOk, err, 'препятствие');
     });
   }
+
+  if (room.enemies !== undefined) {
+    if (!Array.isArray(room.enemies)) {
+      err(`${p}.enemies`, 'ожидался массив врагов');
+    } else {
+      room.enemies.forEach((sp, i) => {
+        const ep = `${p}.enemies[${i}]`;
+        if (!isObj(sp)) {
+          err(ep, 'ожидался объект размещения врага');
+          return;
+        }
+        if (typeof sp.type !== 'string' || !sp.type) {
+          err(`${ep}.type`, 'ожидалась непустая строка типа врага');
+        } else if (!enemyMap.has(sp.type)) {
+          err(`${ep}.type`, `неизвестный тип врага "${sp.type}" (нет описания в enemies)`);
+        }
+
+        if (!num(sp.x)) err(`${ep}.x`, 'ожидалось число');
+        if (!num(sp.y)) err(`${ep}.y`, 'ожидалось число');
+
+        if (sp.dir !== undefined && sp.dir !== 1 && sp.dir !== -1) {
+          err(`${ep}.dir`, 'ожидалось 1 или -1');
+        }
+
+        const def = enemyMap.get(sp.type);
+        if (def && isObj(def.size) && num(def.size.w, 1) && num(def.size.h, 1) && num(sp.x) && num(sp.y) && sizeOk) {
+          const box = { x: sp.x, y: sp.y, w: def.size.w, h: def.size.h };
+          if (!insideBounds(box, W, H)) {
+            err(ep, `враг "${sp.type}" (x=${sp.x}, y=${sp.y}, ${box.w}×${box.h}) выходит за границы комнаты ${W}×${H}`);
+          }
+        }
+      });
+    }
+  }
 }
 
 // Возвращает массив человекочитаемых ошибок; пустой массив = данные валидны.
@@ -117,6 +214,8 @@ export function validateContent(d) {
   if (d.schemaVersion !== CONTENT_SCHEMA_VERSION) {
     err('schemaVersion', `ожидалось ${CONTENT_SCHEMA_VERSION}, получено ${JSON.stringify(d.schemaVersion)}`);
   }
+
+  const enemyMap = validateEnemyDefs(d.enemies, err);
 
   if (!Array.isArray(d.entities)) {
     err('entities', 'обязательный массив');
@@ -135,6 +234,14 @@ export function validateContent(d) {
       if (!sizeOk) err(`${p}.size`, 'ожидалось {w, h} > 0');
       if (!num(en.speed, 0)) err(`${p}.speed`, 'ожидалось число ≥ 0');
       if (en.role === 'player' || en.movement !== undefined) validateMovement(en.movement, `${p}.movement`, err);
+      if (en.role === 'player') {
+        if (!positive(en.health)) err(`${p}.health`, `ожидалось число > 0, получено ${JSON.stringify(en.health)}`);
+        if (!num(en.invulnTime, 0)) err(`${p}.invulnTime`, 'ожидалось число ≥ 0');
+        if (!isObj(en.knockback) || !num(en.knockback.x, 0) || !num(en.knockback.y, 0)) {
+          err(`${p}.knockback`, 'ожидалось {x, y} ≥ 0');
+        }
+        validateAttack(en.attack, `${p}.attack`, err);
+      }
       if (typeof en.color !== 'string') err(`${p}.color`, 'ожидалась строка');
       const spawnOk = isObj(en.spawn) && num(en.spawn.x) && num(en.spawn.y);
       if (!spawnOk) err(`${p}.spawn`, 'ожидалось {x, y}');
@@ -147,7 +254,7 @@ export function validateContent(d) {
   } else {
     const roomIds = new Set();
     d.rooms.forEach((room, i) => {
-      validateRoom(room, i, roomIds, i > 0 ? d.rooms[i - 1] : null, err);
+      validateRoom(room, i, roomIds, i > 0 ? d.rooms[i - 1] : null, enemyMap, err);
     });
   }
 

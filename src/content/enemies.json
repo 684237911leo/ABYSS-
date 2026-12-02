@@ -1,0 +1,20 @@
+[
+  {
+    "id": "crawler",
+    "health": 30,
+    "speed": 110,
+    "damage": 10,
+    "size": { "w": 32, "h": 28 },
+    "color": "#ef5350",
+    "invulnTime": 0.25
+  },
+  {
+    "id": "guard",
+    "health": 50,
+    "speed": 80,
+    "damage": 15,
+    "size": { "w": 36, "h": 44 },
+    "color": "#ab47bc",
+    "invulnTime": 0.3
+  }
+]

@@ -1,8 +1,10 @@
 import { STATES } from '../core/state-machine.js';
 
-// Заглушка экранов: меню + строка состояния и текущей комнаты.
+// Заглушка экранов: меню + строка состояния, текущей комнаты и здоровья игрока.
 export function registerScreens({ bus, content }) {
+  const playerDef = content?.entities?.find((e) => e.role === 'player');
   let currentRoom = content?.rooms?.[0] ?? null;
+  let health = playerDef ? { hp: playerDef.health, maxHp: playerDef.health } : null;
 
   bus.on('room:changed', (payload) => {
     if (payload) {
@@ -10,8 +12,16 @@ export function registerScreens({ bus, content }) {
     }
   });
 
+  bus.on('player:health', (payload) => {
+    if (payload) {
+      health = { hp: payload.hp, maxHp: payload.maxHp };
+    }
+  });
+
   bus.on('tick', ({ state, input }) => {
-    if (state === STATES.MENU && input.aPressed) bus.emit('ui:start');
+    if (state === STATES.MENU && (input.jumpPressed || input.attackPressed)) {
+      bus.emit('ui:start');
+    }
   });
 
   bus.on('render:ui', ({ r, state }) => {
@@ -20,7 +30,8 @@ export function registerScreens({ bus, content }) {
       r.text('Нажмите Пробел или кнопку A', r.width / 2, r.height / 2 + 20, { size: 16, align: 'center', color: '#9aa' });
     } else {
       const roomLabel = currentRoom ? ` | room: ${currentRoom.id} (${currentRoom.type})` : '';
-      r.text(`state: ${state}${roomLabel}`, 12, 20, { size: 13, color: '#9aa' });
+      const hpLabel = health ? ` | hp: ${health.hp}/${health.maxHp}` : '';
+      r.text(`state: ${state}${roomLabel}${hpLabel}`, 12, 20, { size: 13, color: '#9aa' });
     }
   });
 }

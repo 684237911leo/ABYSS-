@@ -5,7 +5,7 @@ import { validateContent } from '../src/content/validate.js';
 const clone = () => structuredClone(createContent());
 
 describe('схема контента', () => {
-  it('принимает валидный контент с комнатами и отклоняет испорченный с понятными ошибками', () => {
+  it('принимает валидный контент с комнатами и врагами и отклоняет испорченный с понятными ошибками', () => {
     const valid = createContent();
     expect(validateContent(valid)).toEqual([]);
     expect(() => loadContent()).not.toThrow();
@@ -63,5 +63,33 @@ describe('схема контента', () => {
     const firstLadder = clone();
     firstLadder.rooms[0].ladder = { x: 200, y: 672, w: 40, h: 128 };
     expect(validateContent(firstLadder).join('\n')).toMatch(/rooms\[0\]\.ladder/);
+  });
+
+  it('отклоняет врага без описания или с отрицательным/нулевым здоровьем', () => {
+    const unknownEnemy = clone();
+    unknownEnemy.rooms[0].enemies = [{ type: 'ghost_boss', x: 200, y: 760 }];
+    const errUnknown = validateContent(unknownEnemy);
+    expect(errUnknown.join('\n')).toMatch(/rooms\[0\]\.enemies\[0\]\.type.*неизвестный тип врага/);
+    expect(() => loadContent(unknownEnemy.rooms)).toThrow(ContentError);
+
+    const negativeHp = clone();
+    negativeHp.enemies[0].health = -10;
+    const errNeg = validateContent(negativeHp);
+    expect(errNeg.join('\n')).toMatch(/enemies\[0\]\.health/);
+    expect(() => loadContent(negativeHp.rooms, negativeHp.enemies)).toThrow(ContentError);
+
+    const zeroHp = clone();
+    zeroHp.enemies[1].health = 0;
+    expect(validateContent(zeroHp).join('\n')).toMatch(/enemies\[1\]\.health/);
+  });
+
+  it('отклоняет врага в комнате, выходящего за её границы, и некорректные параметры атаки игрока', () => {
+    const outOfBounds = clone();
+    outOfBounds.rooms[2].enemies[0].x = outOfBounds.rooms[2].size.width - 5;
+    expect(validateContent(outOfBounds).join('\n')).toMatch(/rooms\[2\]\.enemies\[0\].*выходит за границы/);
+
+    const badAttack = clone();
+    badAttack.entities[0].attack.damage = 0;
+    expect(validateContent(badAttack).join('\n')).toMatch(/entities\[0\]\.attack\.damage/);
   });
 });
