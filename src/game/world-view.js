@@ -1,6 +1,7 @@
 import { STATES } from '../core/state-machine.js';
 import { ROOM_BACKGROUNDS } from '../assets/backgrounds.js';
 import { buildParallax, drawParallax, drawCrystal } from './parallax.js';
+import { drawIslands } from './island-art.js';
 
 // Слои параллакса строятся один раз на комнату.
 const parallaxByRoom = new WeakMap();
@@ -92,9 +93,11 @@ export function initWorldView({ bus, content }) {
     }
 
     // Препятствия и платформы (коллизии). Можно скрыть кнопкой «КОЛ».
+    // Острова-картинки рисуются всегда; контуры коллизий — только в режиме «КОЛ».
+    if (room.parallax) drawIslands(r, room);
     if (showCollisions) {
       for (const o of room.obstacles || []) {
-        r.rect(o.x, o.y, o.w, o.h, '#2a3142');
+        if (!room.parallax) r.rect(o.x, o.y, o.w, o.h, '#2a3142');
         r.strokeRect(o.x, o.y, o.w, o.h, '#454f69', 1.5);
       }
     }
