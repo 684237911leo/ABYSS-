@@ -29,8 +29,12 @@ export function gearLayers(body, gear, loadout) {
         continue;
       }
       const shape = shapes.get(layer.part);
-      const base = rasterize(shape);
-      layers.push({ mat: layer.material, cells: dilateCells(base, layer.grow ?? 0) });
+      let cells = dilateCells(rasterize(shape), layer.grow ?? 0);
+      if (layer.cut) {
+        const c = layer.cut;
+        cells = cells.filter(([x, y]) => !(x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h));
+      }
+      layers.push({ mat: layer.material, cells });
     }
   }
   return layers;

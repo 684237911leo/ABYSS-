@@ -101,9 +101,13 @@ export function renderSprite(layers, palette, width, height) {
         if (!ramp) throw new Error(`нет палитры для материала «${m}»`);
         put(i * 4, ramp[level]);
       } else {
-        // Пустая клетка рядом с фигурой — контур.
+        // Пустая клетка рядом с фигурой — контур. Со стороны света (фигура справа/снизу) — рим-лайт,
+        // чтобы силуэт читался на тёмном фоне.
         const touches = at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1);
-        if (touches) put(i * 4, palette.outline);
+        if (touches) {
+          const lightEdge = at(x + 1, y) || at(x, y + 1);
+          put(i * 4, lightEdge && palette.rim ? palette.rim : palette.outline);
+        }
       }
     }
   }

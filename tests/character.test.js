@@ -55,6 +55,22 @@ describe('модель персонажа', () => {
     expect(hasColor(buildSprite(body, gear, { head: 'iron_helm' }, palette), palette.ramps.metal[1])).toBe(true);
   });
 
+  it('шлем с окном для лица: в клетке выреза нет металла', () => {
+    const withHelm = buildSprite(body, gear, { head: 'iron_helm' }, palette);
+    const k = (8 * body.width + 18) * 4; // клетка внутри выреза (x 18, y 8)
+    const metalRgb = palette.ramps.metal.map((h) => parseInt(h.slice(1), 16)).map((v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255]);
+    const px = [withHelm.rgba[k], withHelm.rgba[k + 1], withHelm.rgba[k + 2]];
+    expect(metalRgb.some((c) => c.every((v, j) => v === px[j]))).toBe(false);
+  });
+
+  it('рим-лайт есть на освещённой стороне', () => {
+    const s = renderSprite([{ mat: 'skin', cells: [[2, 2]] }], palette, 5, 5);
+    // освещённый край — клетка слева-сверху от фигуры (1,2) — если фигура справа/снизу
+    const k = (2 * 5 + 1) * 4;
+    const rim = parseInt(palette.rim.slice(1), 16);
+    expect([s.rgba[k], s.rgba[k + 1], s.rgba[k + 2]]).toEqual([(rim >> 16) & 255, (rim >> 8) & 255, rim & 255]);
+  });
+
   it('ошибки данных: неизвестный материал, часть, предмет и слот', () => {
     const badBody = structuredClone(body);
     badBody.shapes[0].material = 'glass';
