@@ -1,5 +1,8 @@
 export const CONTENT_SCHEMA_VERSION = 5;
 
+// Допуск до края комнаты, в пределах которого стоит вход (слева) или выход (справа).
+export const STITCH_EDGE = 100;
+
 export const ROOM_TYPES = Object.freeze(['combat', 'trap', 'puzzle', 'safe', 'descent']);
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -265,13 +268,12 @@ export function validateRoom(room, index, roomIds, prevRoom, enemyMap, err, opti
     }
   }
 
-  if (prevRoom && isObj(prevRoom.exit) && entryOk) {
-    if (room.entry.x !== prevRoom.exit.x || room.entry.y !== prevRoom.exit.y) {
-      err(
-        `${p}.entry`,
-        `точка входа (${room.entry.x}, ${room.entry.y}) не стыкуется с выходом предыдущей комнаты "${prevRoom.id}" (${prevRoom.exit.x}, ${prevRoom.exit.y})`
-      );
-    }
+  // Стыковка по краям: вход у левого края, выход у правого. Ширина комнат может быть любой.
+  if (entryOk && room.entry.x > STITCH_EDGE) {
+    err(`${p}.entry`, `вход должен быть у левого края (x <= ${STITCH_EDGE}), получено x=${room.entry.x}`);
+  }
+  if (sizeOk && isObj(room.exit) && num(room.exit.x) && num(room.exit.w, 1) && room.exit.x + room.exit.w < W - STITCH_EDGE) {
+    err(`${p}.exit`, `выход должен быть у правого края (правая граница >= ${W - STITCH_EDGE}), получено ${room.exit.x + room.exit.w}`);
   }
 
   if (!isDescent && room.enemies !== undefined) {

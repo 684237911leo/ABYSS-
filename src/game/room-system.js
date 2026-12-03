@@ -21,6 +21,7 @@ export function initRoomSystem({ bus, content, seed }) {
   let rooms = hasPresetRooms ? [...content.rooms] : [];
   let floorGenerator = createFloorGenerator({ seed: activeSeed, floorIndex, content });
   let currentIndex = 0;
+  let lastPlayer = null;
   let blockedTrigger = null; // 'exit' | 'ladder' | 'descent' | null
 
   const currentRoom = () => rooms[currentIndex];
@@ -103,6 +104,7 @@ export function initRoomSystem({ bus, content, seed }) {
   });
 
   bus.on('player:moved', (player) => {
+    lastPlayer = player;
     const room = currentRoom();
     if (!room) return;
 
@@ -131,11 +133,15 @@ export function initRoomSystem({ bus, content, seed }) {
       return;
     }
 
-    // Лестница наверх в предыдущую комнату этажа.
-    if (room.ladder && blockedTrigger !== 'ladder' && overlaps(player, room.ladder)) {
-      if (currentIndex > 0) {
-        enterRoom(currentIndex - 1, 'up');
-      }
+  });
+
+  // Лестница наверх: только по нажатию «вверх» на лестнице, не автоматически.
+  bus.on('tick', ({ state, input }) => {
+    if (state !== STATES.SURFACE || !lastPlayer) return;
+    const room = currentRoom();
+    if (!room || !room.ladder || currentIndex <= 0) return;
+    if (input.y <= -0.6 && overlaps(lastPlayer, room.ladder)) {
+      enterRoom(currentIndex - 1, 'up');
     }
   });
 

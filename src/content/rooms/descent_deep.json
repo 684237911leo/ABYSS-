@@ -1,8 +1,21 @@
 {
   "id": "descent_deep",
   "type": "descent",
-  "size": { "width": 1620, "height": 800 },
-  "entry": { "x": 1500, "y": 736, "w": 40, "h": 64 },
-  "descent": { "x": 780, "y": 672, "w": 40, "h": 128 },
+  "size": {
+    "width": 1620,
+    "height": 800
+  },
+  "entry": {
+    "x": 80,
+    "y": 736,
+    "w": 40,
+    "h": 64
+  },
+  "descent": {
+    "x": 800,
+    "y": 672,
+    "w": 40,
+    "h": 128
+  },
   "obstacles": []
 }

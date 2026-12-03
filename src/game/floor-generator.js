@@ -1,3 +1,4 @@
+import { STITCH_EDGE } from '../content/validate.js';
 // Чистый детерминированный генератор этажа (без DOM и без шины событий).
 // Выдаёт комнаты лениво по мере запроса (nextRoom), соблюдая стыковку координат и правила этажа.
 import { createRng, deriveFloorSeed } from './rng.js';
@@ -134,7 +135,8 @@ export function createFloorGenerator(seedOrOptions, floorIndexArg = 0, contentAr
       if (index < minRoomsBeforeDescent && tpl.type === 'descent') return false;
       if (!prevRoom) return true;
       if (!prevRoom.exit) return false;
-      return tpl.entry.x === prevRoom.exit.x && tpl.entry.y === prevRoom.exit.y;
+      if (tpl.entry.x > STITCH_EDGE) return false;
+      return prevRoom.exit.x + prevRoom.exit.w >= prevRoom.size.width - STITCH_EDGE;
     });
 
     if (candidates.length === 0) {
