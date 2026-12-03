@@ -1,5 +1,13 @@
 import { STATES } from '../core/state-machine.js';
 import { ROOM_BACKGROUNDS } from '../assets/backgrounds.js';
+import { buildParallax, drawParallax, drawCrystal } from './parallax.js';
+
+// Слои параллакса строятся один раз на комнату.
+const parallaxByRoom = new WeakMap();
+function getParallax(room) {
+  if (!parallaxByRoom.has(room)) parallaxByRoom.set(room, buildParallax(room));
+  return parallaxByRoom.get(room);
+}
 
 // Картинки фонов загружаются один раз по ключу; пока не готовы, рисуется запасной цвет.
 const bgImages = new Map();
@@ -25,13 +33,22 @@ export function initWorldView({ bus, content }) {
     if (payload?.room) room = payload.room;
   });
 
-  bus.on('render:world', ({ r, state }) => {
+  bus.on('render:world', ({ r, state, camera }) => {
     if (state !== STATES.SURFACE || !room) return;
     const { width, height } = room.size;
 
     // Фон комнаты и лёгкая сетка для ощущения движения камеры.
     r.rect(0, 0, width, height, '#131722');
-    const drawn = r.image(backgroundImage(room.background), 0, 0, width, height);
+    let drawn = false;
+    if (room.parallax) {
+      drawParallax(r, getParallax(room), camera?.x ?? 0, width, height);
+      drawn = true;
+    } else {
+      drawn = r.image(backgroundImage(room.background), 0, 0, width, height);
+    }
+    for (const d of room.decor ?? []) {
+      if (d.type === 'crystal') drawCrystal(r, d, performance.now() / 1000);
+    }
     if (!drawn) {
       for (let x = 0; x <= width; x += 80) r.line(x, 0, x, height, '#1b2030');
       for (let y = 0; y <= height; y += 80) r.line(0, y, width, y, '#1b2030');

@@ -52,7 +52,7 @@ function boot() {
     render() {
       renderer.beginFrame();
       renderer.beginWorld(camera);
-      bus.emit('render:world', { r: renderer, state: sm.current });
+      bus.emit('render:world', { r: renderer, state: sm.current, camera });
       renderer.endWorld();
       bus.emit('render:ui', { r: renderer, state: sm.current });
       input.renderOverlay(renderer);

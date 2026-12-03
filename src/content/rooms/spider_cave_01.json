@@ -44,5 +44,13 @@
     }
   ],
   "enemies": [],
-  "background": "spider_cave_01"
+  "background": "spider_cave_01",
+  "parallax": true,
+  "decor": [
+    {
+      "type": "crystal",
+      "x": 760,
+      "y": 656
+    }
+  ]
 }
