@@ -32,7 +32,7 @@ function boot() {
   const camera = new Camera();
   const input = new Input(canvas);
 
-  renderer.onResize = (w, h) => { camera.setViewport(w, h); input.layout(w, h); };
+  renderer.onResize = (w, h) => { camera.setViewport(w, h); };
   renderer.resize();
 
   // main.js только соединяет события. Подписка идёт до registerSystems,
@@ -45,7 +45,7 @@ function boot() {
 
   const loop = new GameLoop({
     update(dt) {
-      bus.emit('tick', { dt, state: sm.current, input: input.poll() });
+      bus.emit('tick', { dt, state: sm.current, input: input.read() });
     },
     render() {
       renderer.beginFrame();
@@ -53,7 +53,7 @@ function boot() {
       bus.emit('render:world', { r: renderer, state: sm.current });
       renderer.endWorld();
       bus.emit('render:ui', { r: renderer, state: sm.current });
-      renderer.drawControls(input);
+      input.renderOverlay(renderer);
     },
   });
 
