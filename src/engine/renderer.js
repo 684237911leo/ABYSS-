@@ -39,7 +39,7 @@ export class Renderer {
 
   // Рисует картинку; flip — зеркально по горизонтали. Пиксель-арт без сглаживания.
   image(img, x, y, w, h, flip = false) {
-    if (!img || !img.complete || img.naturalWidth === 0) return false;
+    if (!img || img.complete === false || img.naturalWidth === 0) return false;
     const { ctx } = this;
     ctx.imageSmoothingEnabled = false;
     if (flip) {

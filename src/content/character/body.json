@@ -1,110 +1,28 @@
 {
   "id": "human_base",
-  "scale": 0.0359,
-  "width": 20,
+  "width": 32,
   "height": 64,
-  "parts": [
-    {
-      "id": "thigh",
-      "image": "thigh",
-      "x": 4,
-      "y": 31,
-      "w": 7,
-      "h": 15,
-      "color": "#78909c"
-    },
-    {
-      "id": "shin",
-      "image": "shin",
-      "x": 4,
-      "y": 44,
-      "w": 7,
-      "h": 15,
-      "color": "#78909c"
-    },
-    {
-      "id": "foot",
-      "image": "foot",
-      "x": 2,
-      "y": 57,
-      "w": 9,
-      "h": 7,
-      "color": "#78909c"
-    },
-    {
-      "id": "pelvis",
-      "image": "pelvis",
-      "x": 3,
-      "y": 22,
-      "w": 9,
-      "h": 14,
-      "color": "#78909c"
-    },
-    {
-      "id": "torso",
-      "image": "torso",
-      "x": 4,
-      "y": 9,
-      "w": 9,
-      "h": 13,
-      "color": "#78909c"
-    },
-    {
-      "id": "upper_arm",
-      "image": "upper_arm",
-      "x": 12,
-      "y": 10,
-      "w": 6,
-      "h": 13,
-      "color": "#78909c"
-    },
-    {
-      "id": "forearm",
-      "image": "forearm",
-      "x": 12,
-      "y": 23,
-      "w": 5,
-      "h": 12,
-      "color": "#78909c"
-    },
-    {
-      "id": "hand",
-      "image": "hand",
-      "x": 11,
-      "y": 34,
-      "w": 6,
-      "h": 6,
-      "color": "#78909c"
-    },
-    {
-      "id": "head",
-      "image": "head",
-      "x": 5,
-      "y": 0,
-      "w": 9,
-      "h": 10,
-      "color": "#78909c"
-    }
+  "shapes": [
+    { "id": "arm_back", "material": "skin", "kind": "capsule", "ax": 14, "ay": 20, "bx": 13, "by": 31, "r": 2 },
+    { "id": "thigh_back", "material": "skin", "kind": "capsule", "ax": 14, "ay": 35, "bx": 13, "by": 47, "r": 2.8 },
+    { "id": "shin_back", "material": "skin", "kind": "capsule", "ax": 13, "ay": 47, "bx": 13, "by": 58, "r": 2.2 },
+    { "id": "foot_back", "material": "skin", "kind": "rect", "x": 11, "y": 59, "w": 6, "h": 3 },
+    { "id": "pelvis", "material": "skin", "kind": "rect", "x": 11, "y": 34, "w": 10, "h": 4 },
+    { "id": "torso", "material": "skin", "kind": "rect", "x": 10, "y": 17, "w": 11, "h": 18 },
+    { "id": "neck", "material": "skin", "kind": "rect", "x": 14, "y": 15, "w": 4, "h": 3 },
+    { "id": "head", "material": "skin", "kind": "ellipse", "cx": 16, "cy": 8, "rx": 6.5, "ry": 7.5 },
+    { "id": "thigh", "material": "skin", "kind": "capsule", "ax": 18, "ay": 35, "bx": 18, "by": 47, "r": 3 },
+    { "id": "shin", "material": "skin", "kind": "capsule", "ax": 18, "ay": 47, "bx": 18, "by": 58, "r": 2.2 },
+    { "id": "foot", "material": "skin", "kind": "rect", "x": 17, "y": 59, "w": 8, "h": 3 },
+    { "id": "upper_arm", "material": "skin", "kind": "capsule", "ax": 17, "ay": 20, "bx": 18, "by": 30, "r": 2 },
+    { "id": "forearm", "material": "skin", "kind": "capsule", "ax": 18, "ay": 30, "bx": 19, "by": 39, "r": 1.8 },
+    { "id": "hand", "material": "skin", "kind": "ellipse", "cx": 19.5, "cy": 41, "rx": 2, "ry": 2.2 }
   ],
   "slots": {
-    "head": [
-      "head"
-    ],
-    "body": [
-      "torso",
-      "upper_arm",
-      "forearm"
-    ],
-    "legs": [
-      "pelvis",
-      "thigh",
-      "shin"
-    ],
-    "feet": [
-      "foot"
-    ],
-    "hand_main": [
-      "hand"
-    ]
+    "head": ["head"],
+    "body": ["torso", "upper_arm", "forearm"],
+    "legs": ["pelvis", "thigh", "shin", "thigh_back", "shin_back"],
+    "feet": ["foot", "foot_back"],
+    "hand_main": ["hand"]
   }
 }

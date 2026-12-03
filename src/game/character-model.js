@@ -1,16 +1,20 @@
-// Модель персонажа: тело из частей + слои экипировки. Чистые функции, без Canvas.
-// Проверка данных — в src/content/character/validate.js.
-// Координаты частей — относительные к левому верхнему углу модели (width x height).
+// Сборка спрайта персонажа: тело + надетые вещи → слои клеток → пиксели.
+// Чистые функции, без Canvas. Canvas создаётся в renderer / player-system.
+import { rasterize, dilateCells, renderSprite } from '../engine/pixel-sprite.js';
 
-// Порядок отрисовки надетых вещей (сверху вниз по слоям): штаны, тело, голова, сапоги, оружие.
+// Порядок отрисовки надетых вещей поверх тела.
 const GEAR_ORDER = ['legs', 'body', 'head', 'feet', 'hand_main'];
 
-// Список прямоугольников для отрисовки: сначала тело, потом надетые вещи в фиксированном порядке.
-export function buildDrawList(body, gear, loadout) {
-  const items = new Map(gear.items.map((g) => [g.id, g]));
-  const parts = new Map(body.parts.map((p) => [p.id, p]));
-  const list = body.parts.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, color: p.color, image: p.image }));
+// Слои тела в порядке из body.json; позже слои перекрывают ранние.
+export function bodyLayers(body) {
+  return body.shapes.map((s) => ({ id: s.id, mat: s.material, cells: rasterize(s) }));
+}
 
+// Слои надетых вещей. grow — расширение фигуры части на n клеток (одежда «+1 px»).
+export function gearLayers(body, gear, loadout) {
+  const items = new Map(gear.items.map((g) => [g.id, g]));
+  const shapes = new Map(body.shapes.map((s) => [s.id, s]));
+  const layers = [];
   for (const slot of GEAR_ORDER) {
     const itemId = loadout?.[slot];
     if (!itemId) continue;
@@ -18,27 +22,38 @@ export function buildDrawList(body, gear, loadout) {
     if (!item) continue;
     for (const layer of item.layers) {
       if (layer.rect) {
-        list.push({ ...layer.rect, color: layer.color });
+        const r = layer.rect;
+        const cells = [];
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) cells.push([x, y]);
+        layers.push({ mat: layer.material, cells });
         continue;
       }
-      const p = parts.get(layer.part);
-      const g = layer.grow ?? 0;
-      list.push({ x: p.x - g, y: p.y - g, w: p.w + g * 2, h: p.h + g * 2, color: layer.color });
+      const shape = shapes.get(layer.part);
+      const base = rasterize(shape);
+      layers.push({ mat: layer.material, cells: dilateCells(base, layer.grow ?? 0) });
     }
   }
-  return list;
+  return layers;
 }
 
-// Рисует модель, привязанную к низу и центру коллайдера игрока; зеркалится при развороте.
-// getImage(name) → Image | null: картинка части; если её нет, рисуется цветной прямоугольник.
-export function drawCharacter(r, box, facing, body, drawList, getImage = () => null) {
-  const baseX = box.x + box.w / 2 - body.width / 2;
-  const baseY = box.y + box.h - body.height;
-  for (const d of drawList) {
-    const x = facing >= 0 ? baseX + d.x : baseX + body.width - d.x - d.w;
-    const y = baseY + d.y;
-    const img = d.image ? getImage(d.image) : null;
-    if (img && r.image(img, x, y, d.w, d.h, facing < 0)) continue;
-    r.rect(x, y, d.w, d.h, d.color);
-  }
+// Готовый спрайт: { width, height, rgba }. Пересобирается только при смене экипировки.
+export function buildSprite(body, gear, loadout, palette) {
+  const layers = [...bodyLayers(body), ...gearLayers(body, gear, loadout)];
+  return renderSprite(layers, palette, body.width, body.height);
+}
+
+// Превращает готовый спрайт в canvas (DOM, только в браузере).
+export function makeSpriteCanvas(sprite) {
+  const c = document.createElement('canvas');
+  c.width = sprite.width;
+  c.height = sprite.height;
+  c.getContext('2d').putImageData(new ImageData(sprite.rgba, sprite.width, sprite.height), 0, 0);
+  return c;
+}
+
+// Рисует спрайт по низу и центру коллайдера игрока; зеркалит при развороте.
+export function drawSprite(r, box, facing, sprite, canvas) {
+  const x = box.x + box.w / 2 - sprite.width / 2;
+  const y = box.y + box.h - sprite.height;
+  r.image(canvas, x, y, sprite.width, sprite.height, facing < 0);
 }

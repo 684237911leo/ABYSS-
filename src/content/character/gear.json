@@ -1,9 +1,9 @@
 {
   "items": [
-    { "id": "iron_helm", "slot": "head", "layers": [{ "part": "head", "color": "#b0bec5", "grow": 2 }] },
-    { "id": "leather_tunic", "slot": "body", "layers": [{ "part": "torso", "color": "#6d4c41", "grow": 1 }, { "part": "upper_arm", "color": "#5d4037", "grow": 1 }, { "part": "forearm", "color": "#5d4037", "grow": 1 }] },
-    { "id": "leather_pants", "slot": "legs", "layers": [{ "part": "pelvis", "color": "#4e342e", "grow": 1 }, { "part": "thigh", "color": "#4e342e", "grow": 1 }, { "part": "shin", "color": "#4e342e", "grow": 1 }] },
-    { "id": "leather_boots", "slot": "feet", "layers": [{ "part": "foot", "color": "#3e2723", "grow": 1 }] },
-    { "id": "short_sword", "slot": "hand_main", "layers": [{ "rect": { "x": 22, "y": 40, "w": 3, "h": 30 }, "color": "#eceff1" }] }
+    { "id": "iron_helm", "slot": "head", "layers": [{ "part": "head", "material": "metal", "grow": 1 }] },
+    { "id": "leather_tunic", "slot": "body", "layers": [{ "part": "torso", "material": "leather", "grow": 1 }, { "part": "upper_arm", "material": "leather", "grow": 1 }, { "part": "forearm", "material": "leather", "grow": 1 }] },
+    { "id": "leather_pants", "slot": "legs", "layers": [{ "part": "pelvis", "material": "cloth", "grow": 1 }, { "part": "thigh", "material": "cloth", "grow": 1 }, { "part": "shin", "material": "cloth", "grow": 1 }, { "part": "thigh_back", "material": "cloth", "grow": 1 }, { "part": "shin_back", "material": "cloth", "grow": 1 }] },
+    { "id": "leather_boots", "slot": "feet", "layers": [{ "part": "foot", "material": "leather", "grow": 1 }, { "part": "foot_back", "material": "leather", "grow": 1 }] },
+    { "id": "short_sword", "slot": "hand_main", "layers": [{ "rect": { "x": 20, "y": 33, "w": 2, "h": 16 }, "material": "metal" }] }
   ]
 }
