@@ -46,13 +46,17 @@ describe('схема контента', () => {
     expect(validateContent(badEntry).join('\n')).toMatch(/rooms\[0\]\.entry/);
   });
 
-  it('отклоняет нестыкующиеся координаты выхода предыдущей комнаты и входа следующей', () => {
-    const mismatched = clone();
-    mismatched.rooms[1].entry.x += 20;
+  it('отклоняет вход не у левого края и выход не у правого края комнаты', () => {
+    const entryInMiddle = clone();
+    entryInMiddle.rooms[1].entry.x = 300;
+    const errors = validateContent(entryInMiddle);
+    expect(errors.join('\n')).toMatch(/rooms\[1\]\.entry.*у левого края/);
 
-    const errors = validateContent(mismatched);
-    expect(errors.join('\n')).toMatch(/rooms\[1\]\.entry.*не стыкуется/);
-    expect(() => loadContent(mismatched.rooms)).toThrow(ContentError);
+    const exitInMiddle = clone();
+    const r0 = exitInMiddle.rooms[0];
+    r0.exit.x = 200;
+    expect(validateContent(exitInMiddle).join('\n')).toMatch(/rooms\[0\]\.exit.*у правого края/);
+    expect(() => loadContent(entryInMiddle.rooms)).toThrow(ContentError);
   });
 
   it('отклоняет неизвестный тип комнаты и лестницу в первой комнате', () => {
@@ -67,24 +71,22 @@ describe('схема контента', () => {
 
   it('принимает валидную комнату типа "descent" и отклоняет "descent" с лишними элементами или на первом месте', () => {
     const withDescent = clone();
-    const lastExit = withDescent.rooms.at(-1).exit;
     withDescent.rooms.push({
       id: 'final_descent',
       type: 'descent',
-      size: { width: lastExit.x + 200, height: 800 },
-      entry: { x: lastExit.x, y: lastExit.y, w: 40, h: 64 },
+      size: { width: 800, height: 800 },
+      entry: { x: 80, y: 736, w: 40, h: 64 },
       descent: { x: 380, y: 672, w: 40, h: 128 },
       obstacles: [],
     });
     expect(validateContent(withDescent)).toEqual([]);
 
     const descentWithExit = clone();
-    const exit2 = descentWithExit.rooms.at(-1).exit;
     descentWithExit.rooms.push({
       id: 'bad_descent_exit',
       type: 'descent',
       size: { width: 800, height: 800 },
-      entry: { x: exit2.x, y: exit2.y, w: 40, h: 64 },
+      entry: { x: 80, y: 736, w: 40, h: 64 },
       exit: { x: 700, y: 736, w: 40, h: 64 },
       descent: { x: 380, y: 672, w: 40, h: 128 },
       obstacles: [],
@@ -96,7 +98,7 @@ describe('схема контента', () => {
       id: 'bad_descent_enemies',
       type: 'descent',
       size: { width: 800, height: 800 },
-      entry: { x: exit2.x, y: exit2.y, w: 40, h: 64 },
+      entry: { x: 80, y: 736, w: 40, h: 64 },
       descent: { x: 380, y: 672, w: 40, h: 128 },
       obstacles: [],
       enemies: [{ type: 'crawler', x: 200, y: 772 }],

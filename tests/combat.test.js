@@ -237,9 +237,9 @@ describe('базовый бой и поведение врагов', () => {
       id: 'room_b',
       type: 'safe',
       size: { width: 800, height: 800 },
-      entry: { x: 700, y: 736, w: 40, h: 64 },
-      exit: { x: 100, y: 736, w: 40, h: 64 },
-      ladder: { x: 620, y: 672, w: 40, h: 128 },
+      entry: { x: 60, y: 736, w: 40, h: 64 },
+      exit: { x: 700, y: 736, w: 40, h: 64 },
+      ladder: { x: 300, y: 672, w: 40, h: 128 },
       obstacles: [],
       enemies: [],
     };
@@ -253,9 +253,9 @@ describe('базовый бой и поведение врагов', () => {
     }
     expect(events.roomsChanged.at(-1).id).toBe('room_b');
 
-    // Возвращаемся по лестнице обратно в room_a: враг создан заново из шаблона!
+    // Идём к лестнице и нажимаем «вверх» -> возврат в room_a: враг создан заново из шаблона!
     for (let i = 0; i < 300 && events.roomsChanged.length === 2; i++) {
-      bus.emit('tick', { dt: DT, state: STATES.SURFACE, input: { ...IDLE, x: -1 } });
+      bus.emit('tick', { dt: DT, state: STATES.SURFACE, input: { ...IDLE, x: 1, y: -1 } });
     }
     expect(events.roomsChanged.at(-1).id).toBe('room_a');
     expect(events.spawned.at(-1)).toEqual({ roomId: 'room_a', count: 1 });

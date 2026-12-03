@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { loadContent } from '../src/content/index.js';
+import { STITCH_EDGE } from '../src/content/validate.js';
 import { createFloorGenerator } from '../src/game/floor-generator.js';
 
 function collectRooms(generator, maxSteps = 50) {
@@ -96,7 +97,7 @@ describe('генератор этажа по сиду', () => {
     expect(gen.nextRoom()).toBeNull();
   });
 
-  it('стыковка координат (exit предыдущей комнаты === entry следующей) соблюдается на всём этаже', () => {
+  it('стыковка по краям соблюдается на всём этаже: вход следующей у левого края, выход предыдущей у правого', () => {
     const content = loadContent();
 
     for (let s = 0; s < 30; s++) {
@@ -107,8 +108,8 @@ describe('генератор этажа по сиду', () => {
         const prev = rooms[i - 1];
         const curr = rooms[i];
         expect(prev.exit).toBeDefined();
-        expect(curr.entry.x).toBe(prev.exit.x);
-        expect(curr.entry.y).toBe(prev.exit.y);
+        expect(curr.entry.x).toBeLessThanOrEqual(STITCH_EDGE);
+        expect(prev.exit.x + prev.exit.w).toBeGreaterThanOrEqual(prev.size.width - STITCH_EDGE);
       }
     }
   });

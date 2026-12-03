@@ -61,11 +61,12 @@ describe('переходы между комнатами, ленивая ген�
 
     expect(roomEvents).toHaveLength(2);
     expect(roomEvents[1].id).toBe('trap_corridor');
-    expect(getPlayer().x).toBeCloseTo(1126, 0);
+    // Вход trap_corridor у левого края: игрок появляется рядом с x = 60.
+    expect(getPlayer().x).toBeCloseTo(66, 0);
 
-    // Идём влево к лестнице (x = 1020) -> возврат в safe_entry.
+    // Идём вправо к лестнице (x = 340) и нажимаем «вверх» -> возврат в safe_entry.
     for (let i = 0; i < 200 && roomEvents.length === 2; i++) {
-      tick({ x: -1, jumpPressed: i % 40 === 0 }, 1);
+      tick({ x: 1, y: -1, jumpPressed: i % 40 === 0 }, 1);
     }
 
     expect(roomEvents).toHaveLength(3);
