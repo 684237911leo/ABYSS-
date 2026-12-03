@@ -37,9 +37,20 @@ export class Renderer {
     this.ctx.fillRect(x, y, w, h);
   }
 
-  image(img, x, y, w, h) {
+  // Рисует картинку; flip — зеркально по горизонтали. Пиксель-арт без сглаживания.
+  image(img, x, y, w, h, flip = false) {
     if (!img || !img.complete || img.naturalWidth === 0) return false;
-    this.ctx.drawImage(img, x, y, w, h);
+    const { ctx } = this;
+    ctx.imageSmoothingEnabled = false;
+    if (flip) {
+      ctx.save();
+      ctx.translate(x + w, y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, 0, w, h);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, x, y, w, h);
+    }
     return true;
   }
 

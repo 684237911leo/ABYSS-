@@ -42,8 +42,9 @@ describe('модель персонажа', () => {
     const list = [{ x: 0, y: 0, w: 4, h: 4, color: '#f00' }];
     drawCharacter(r, box, 1, body, list);
     drawCharacter(r, box, -1, body, list);
-    // Базовый x = 100 + 14 - 14 = 100. Смотрим вправо — x = 100, влево — 100 + 28 - 0 - 4 = 124.
-    expect(calls[0].x).toBe(100);
-    expect(calls[1].x).toBe(124);
+    // Базовый x = 100 + 14 - width/2. Вправо — базовый x, влево — базовый x + width - 4.
+    const base = 100 + 14 - body.width / 2;
+    expect(calls[0].x).toBe(base);
+    expect(calls[1].x).toBe(base + body.width - 4);
   });
 });

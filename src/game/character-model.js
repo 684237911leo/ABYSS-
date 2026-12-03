@@ -9,7 +9,7 @@ const GEAR_ORDER = ['legs', 'body', 'head', 'feet', 'hand_main'];
 export function buildDrawList(body, gear, loadout) {
   const items = new Map(gear.items.map((g) => [g.id, g]));
   const parts = new Map(body.parts.map((p) => [p.id, p]));
-  const list = body.parts.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, color: p.color }));
+  const list = body.parts.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, color: p.color, image: p.image }));
 
   for (const slot of GEAR_ORDER) {
     const itemId = loadout?.[slot];
@@ -30,11 +30,15 @@ export function buildDrawList(body, gear, loadout) {
 }
 
 // Рисует модель, привязанную к низу и центру коллайдера игрока; зеркалится при развороте.
-export function drawCharacter(r, box, facing, body, drawList) {
+// getImage(name) → Image | null: картинка части; если её нет, рисуется цветной прямоугольник.
+export function drawCharacter(r, box, facing, body, drawList, getImage = () => null) {
   const baseX = box.x + box.w / 2 - body.width / 2;
   const baseY = box.y + box.h - body.height;
   for (const d of drawList) {
     const x = facing >= 0 ? baseX + d.x : baseX + body.width - d.x - d.w;
-    r.rect(x, baseY + d.y, d.w, d.h, d.color);
+    const y = baseY + d.y;
+    const img = d.image ? getImage(d.image) : null;
+    if (img && r.image(img, x, y, d.w, d.h, facing < 0)) continue;
+    r.rect(x, y, d.w, d.h, d.color);
   }
 }

@@ -1,4 +1,5 @@
 import { buildDrawList, drawCharacter } from './character-model.js';
+import { partImage } from '../assets/character/index.js';
 import { STATES } from '../core/state-machine.js';
 import { createBody, stepBody } from './movement.js';
 import {
@@ -151,7 +152,7 @@ export function initPlayerSystem({ bus, content }) {
     if (state !== STATES.SURFACE) return;
     const blinkHide = combat.invulnTimer > 0 && Math.floor(combat.invulnTimer * 20) % 2 === 1;
     if (!blinkHide) {
-      drawCharacter(r, body, facing, content.character.body, drawList);
+      drawCharacter(r, body, facing, content.character.body, drawList, partImage);
     }
     if (combat.attackTimer > 0) {
       const box = getAttackBox(body, facing, def.attack);

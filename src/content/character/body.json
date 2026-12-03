@@ -1,21 +1,110 @@
 {
   "id": "human_base",
-  "width": 28,
-  "height": 56,
+  "scale": 0.0583,
+  "width": 32,
+  "height": 104,
   "parts": [
-    { "id": "leg_back", "x": 16, "y": 42, "w": 6, "h": 14, "color": "#5d4037" },
-    { "id": "arm_back", "x": 2, "y": 18, "w": 5, "h": 16, "color": "#607d8b" },
-    { "id": "leg_front", "x": 8, "y": 42, "w": 6, "h": 14, "color": "#6d4c41" },
-    { "id": "pelvis", "x": 6, "y": 34, "w": 16, "h": 8, "color": "#546e7a" },
-    { "id": "torso", "x": 4, "y": 16, "w": 20, "h": 18, "color": "#78909c" },
-    { "id": "head", "x": 6, "y": 0, "w": 16, "h": 16, "color": "#ffcc80" },
-    { "id": "arm_front", "x": 21, "y": 18, "w": 5, "h": 16, "color": "#90a4ae" }
+    {
+      "id": "thigh",
+      "image": "thigh",
+      "x": 6,
+      "y": 50,
+      "w": 11,
+      "h": 25,
+      "color": "#78909c"
+    },
+    {
+      "id": "shin",
+      "image": "shin",
+      "x": 7,
+      "y": 72,
+      "w": 12,
+      "h": 25,
+      "color": "#78909c"
+    },
+    {
+      "id": "foot",
+      "image": "foot",
+      "x": 4,
+      "y": 92,
+      "w": 14,
+      "h": 11,
+      "color": "#78909c"
+    },
+    {
+      "id": "pelvis",
+      "image": "pelvis",
+      "x": 5,
+      "y": 36,
+      "w": 14,
+      "h": 23,
+      "color": "#78909c"
+    },
+    {
+      "id": "torso",
+      "image": "torso",
+      "x": 7,
+      "y": 15,
+      "w": 14,
+      "h": 21,
+      "color": "#78909c"
+    },
+    {
+      "id": "upper_arm",
+      "image": "upper_arm",
+      "x": 19,
+      "y": 17,
+      "w": 9,
+      "h": 21,
+      "color": "#78909c"
+    },
+    {
+      "id": "forearm",
+      "image": "forearm",
+      "x": 19,
+      "y": 37,
+      "w": 8,
+      "h": 20,
+      "color": "#78909c"
+    },
+    {
+      "id": "hand",
+      "image": "hand",
+      "x": 18,
+      "y": 55,
+      "w": 10,
+      "h": 9,
+      "color": "#78909c"
+    },
+    {
+      "id": "head",
+      "image": "head",
+      "x": 8,
+      "y": 0,
+      "w": 15,
+      "h": 17,
+      "color": "#78909c"
+    }
   ],
   "slots": {
-    "head": ["head"],
-    "body": ["torso", "arm_back", "arm_front"],
-    "legs": ["pelvis", "leg_back", "leg_front"],
-    "feet": [],
-    "hand_main": ["arm_front"]
+    "head": [
+      "head"
+    ],
+    "body": [
+      "torso",
+      "upper_arm",
+      "forearm"
+    ],
+    "legs": [
+      "pelvis",
+      "thigh",
+      "shin"
+    ],
+    "feet": [
+      "foot"
+    ],
+    "hand_main": [
+      "hand"
+    ]
   }
 }
