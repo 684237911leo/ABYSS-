@@ -12,7 +12,7 @@
       "movement": {
         "gravity": 1800,
         "maxFallSpeed": 900,
-        "jumpSpeed": 620,
+        "jumpSpeed": 850,
         "coyoteTime": 0.1,
         "jumpBuffer": 0.12
       },

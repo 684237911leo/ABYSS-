@@ -88,20 +88,18 @@ describe('переходы между комнатами, ленивая ген�
     bus.emit('floor:needRoom');
     expect(generatedEvents).toHaveLength(2);
 
-    // Игрок идёт к выходу комнаты 0 и переходит в комнату 1, а при выходе из комнаты 1 лениво создаётся комната 2.
-    const r0 = roomEvents[0].room;
-    const dir0 = r0.exit.x > r0.entry.x ? 1 : -1;
-    for (let i = 0; i < 1200 && roomEvents.length === 1; i++) {
-      tick({ x: dir0, jumpPressed: i % 40 === 0 }, 1);
-    }
+    // Касание выхода комнаты 0 переводит в комнату 1; касание выхода комнаты 1 лениво создаёт комнату 2.
+    // Игрока переносим в зону выхода событием player:moved: проходимость проверяется отдельно (reachability.test.js).
+    const touchExit = (room) => {
+      const { x, y, w, h } = room.exit;
+      bus.emit('player:moved', { x, y, w, h, vy: 0, grounded: true, facing: 1, hp: 100, maxHp: 100, invulnTimer: 0 });
+      bus.emit('tick', { dt: DT, state: STATES.SURFACE, input: IDLE });
+    };
+    touchExit(roomEvents[0].room);
     expect(roomEvents).toHaveLength(2);
     expect(roomEvents[1].index).toBe(1);
 
-    const r1 = roomEvents[1].room;
-    const dir1 = r1.exit.x > r1.entry.x ? 1 : -1;
-    for (let i = 0; i < 1200 && roomEvents.length === 2; i++) {
-      tick({ x: dir1, jumpPressed: i % 40 === 0 }, 1);
-    }
+    touchExit(roomEvents[1].room);
     expect(roomEvents).toHaveLength(3);
     // По пути к выходу можно задеть лестницу наверх: тогда возврат в комнату 0 — тоже корректный исход.
     expect([0, 2]).toContain(roomEvents[2].index);
