@@ -2,6 +2,9 @@ import baseData from './test.json';
 import enemiesData from './enemies.json';
 import roomWeightsData from './room-weights.json';
 import { CONTENT_SCHEMA_VERSION, validateContent } from './validate.js';
+import bodyData from './character/body.json';
+import gearData from './character/gear.json';
+import { validateCharacter } from './character/validate.js';
 
 export class ContentError extends Error {
   constructor(errors) {
@@ -41,6 +44,7 @@ export function createContent(
     generation: structuredClone(generation),
     roomTemplates: buildFloor(roomTemplates),
     rooms: buildFloor(templates),
+    character: { body: structuredClone(bodyData), gear: structuredClone(gearData) },
   };
 }
 
@@ -51,7 +55,11 @@ export function loadContent(
   generation = roomWeightsData,
 ) {
   const content = createContent(templates, enemies, roomTemplates, generation);
-  const errors = validateContent(content);
+  const player = content.entities.find((e) => e.role === 'player');
+  const errors = [
+    ...validateContent(content),
+    ...validateCharacter(content.character.body, content.character.gear, player?.loadout),
+  ];
   if (errors.length) throw new ContentError(errors);
   return content;
 }

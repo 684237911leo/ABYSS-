@@ -4,11 +4,17 @@
     {
       "id": "player",
       "role": "player",
-      "size": { "w": 28, "h": 28 },
+      "size": {
+        "w": 28,
+        "h": 28
+      },
       "speed": 260,
       "health": 100,
       "invulnTime": 0.8,
-      "knockback": { "x": 260, "y": 240 },
+      "knockback": {
+        "x": 260,
+        "y": 240
+      },
       "movement": {
         "gravity": 1800,
         "maxFallSpeed": 900,
@@ -24,7 +30,17 @@
         "damage": 15
       },
       "color": "#4fc3f7",
-      "spawn": { "x": 100, "y": 700 }
+      "spawn": {
+        "x": 100,
+        "y": 700
+      },
+      "loadout": {
+        "head": "iron_helm",
+        "body": "leather_tunic",
+        "legs": "leather_pants",
+        "feet": "leather_boots",
+        "hand_main": "short_sword"
+      }
     }
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "items": [
+    { "id": "iron_helm", "slot": "head", "layers": [{ "part": "head", "color": "#b0bec5", "grow": 2 }] },
+    { "id": "leather_tunic", "slot": "body", "layers": [{ "part": "torso", "color": "#6d4c41", "grow": 1 }, { "part": "arm_back", "color": "#5d4037", "grow": 1 }] },
+    { "id": "leather_pants", "slot": "legs", "layers": [{ "part": "pelvis", "color": "#4e342e", "grow": 1 }, { "part": "leg_back", "color": "#4e342e", "grow": 1 }, { "part": "leg_front", "color": "#4e342e", "grow": 1 }] },
+    { "id": "leather_boots", "slot": "feet", "layers": [{ "rect": { "x": 6, "y": 50, "w": 9, "h": 6 }, "color": "#3e2723" }, { "rect": { "x": 14, "y": 50, "w": 9, "h": 6 }, "color": "#3e2723" }] },
+    { "id": "short_sword", "slot": "hand_main", "layers": [{ "rect": { "x": 25, "y": 26, "w": 4, "h": 24 }, "color": "#eceff1" }] }
+  ]
+}
