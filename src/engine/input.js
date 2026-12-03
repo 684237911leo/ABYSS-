@@ -38,8 +38,8 @@ export class Input {
     return {
       rect,
       stick: { x: 96, y: h - 96, r: STICK_RADIUS },
-      btnA: { x: w - 76, y: h - 84, r: BTN_RADIUS },
-      btnB: { x: w - 156, y: h - 124, r: BTN_RADIUS },
+      btnA: { x: w - 156, y: h - 124, r: BTN_RADIUS },
+      btnB: { x: w - 76, y: h - 84, r: BTN_RADIUS },
     };
   }
 
