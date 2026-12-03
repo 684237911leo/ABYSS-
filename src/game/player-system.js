@@ -1,4 +1,4 @@
-import { buildSprite, makeSpriteCanvas, drawSprite } from './character-model.js';
+import { buildHeroCanvas, drawHero } from './hero-sprite.js';
 import { STATES } from '../core/state-machine.js';
 import { createBody, stepBody } from './movement.js';
 import {
@@ -17,8 +17,7 @@ export function initPlayerSystem({ bus, content }) {
   const body = createBody({ x: def.spawn.x, y: def.spawn.y, w: def.size.w, h: def.size.h });
   const params = { speed: def.speed, ...def.movement };
   const combat = createCombatState(def.health);
-  const sprite = buildSprite(content.character.body, content.character.gear, def.loadout, content.character.palette);
-  let spriteCanvas = null; // создаётся при первой отрисовке (нужен DOM)
+  let heroCanvas = null; // создаётся при первой отрисовке (нужен DOM)
 
   let solids = initialRoom.obstacles;
   let world = initialRoom.size;
@@ -152,8 +151,8 @@ export function initPlayerSystem({ bus, content }) {
     if (state !== STATES.SURFACE) return;
     const blinkHide = combat.invulnTimer > 0 && Math.floor(combat.invulnTimer * 20) % 2 === 1;
     if (!blinkHide) {
-      spriteCanvas ??= makeSpriteCanvas(sprite);
-      drawSprite(r, body, facing, sprite, spriteCanvas);
+      heroCanvas ??= buildHeroCanvas();
+      drawHero(r, body, facing, heroCanvas);
     }
     if (combat.attackTimer > 0) {
       const box = getAttackBox(body, facing, def.attack);
