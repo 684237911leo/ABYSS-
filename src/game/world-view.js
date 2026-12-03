@@ -1,4 +1,17 @@
 import { STATES } from '../core/state-machine.js';
+import { ROOM_BACKGROUNDS } from '../assets/backgrounds.js';
+
+// Картинки фонов загружаются один раз по ключу; пока не готовы, рисуется запасной цвет.
+const bgImages = new Map();
+function backgroundImage(key) {
+  if (!key || !ROOM_BACKGROUNDS[key]) return null;
+  if (!bgImages.has(key)) {
+    const img = new Image();
+    img.src = ROOM_BACKGROUNDS[key];
+    bgImages.set(key, img);
+  }
+  return bgImages.get(key);
+}
 
 export function initWorldView({ bus, content }) {
   let room = content.rooms[0];
@@ -13,8 +26,11 @@ export function initWorldView({ bus, content }) {
 
     // Фон комнаты и лёгкая сетка для ощущения движения камеры.
     r.rect(0, 0, width, height, '#131722');
-    for (let x = 0; x <= width; x += 80) r.line(x, 0, x, height, '#1b2030');
-    for (let y = 0; y <= height; y += 80) r.line(0, y, width, y, '#1b2030');
+    const drawn = r.image(backgroundImage(room.background), 0, 0, width, height);
+    if (!drawn) {
+      for (let x = 0; x <= width; x += 80) r.line(x, 0, x, height, '#1b2030');
+      for (let y = 0; y <= height; y += 80) r.line(0, y, width, y, '#1b2030');
+    }
 
     // Границы комнаты.
     r.strokeRect(0, 0, width, height, '#323a4e', 3);

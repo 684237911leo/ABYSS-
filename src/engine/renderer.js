@@ -37,6 +37,12 @@ export class Renderer {
     this.ctx.fillRect(x, y, w, h);
   }
 
+  image(img, x, y, w, h) {
+    if (!img || !img.complete || img.naturalWidth === 0) return false;
+    this.ctx.drawImage(img, x, y, w, h);
+    return true;
+  }
+
   strokeRect(x, y, w, h, color, lw = 1) {
     this.ctx.strokeStyle = color;
     this.ctx.lineWidth = lw;
