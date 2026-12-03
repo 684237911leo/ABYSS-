@@ -131,13 +131,13 @@ describe('переходы между комнатами, ленивая ген�
     expect(floorEvents.at(-1).floorIndex).toBe(1);
 
     // Смертельный контакт: урон больше здоровья.
-    const player = health.at(-1);
+    const maxHp = content.entities.find((e) => e.role === 'player').health;
     bus.emit('enemy:contact', { damage: 1000, x: 0, w: 10 });
 
     expect(deaths).toHaveLength(1);
     expect(floorEvents.at(-1).floorIndex).toBe(0);
     expect(roomEvents.at(-1).floorIndex).toBe(0);
-    expect(health.at(-1).hp).toBe(player.maxHp);
+    expect(health.at(-1).hp).toBe(maxHp);
   });
 
   it('спуск в комнате типа "descent" завершает этаж и начинает новый этаж (floorIndex + 1)', () => {

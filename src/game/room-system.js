@@ -98,8 +98,31 @@ export function initRoomSystem({ bus, content, seed }) {
     bus.emit('run:restarted', { floorIndex: 0 });
   });
 
+  // Режим разработчика: выбранная из меню комната становится единственной комнатой первого этажа.
+  let pendingDevRoomId = null;
+  bus.on('dev:loadRoom', ({ id }) => {
+    pendingDevRoomId = id;
+  });
+
+  function startDevRoom(id) {
+    const template = (content.roomTemplates ?? []).find((t) => t.id === id);
+    if (!template) return false;
+    floorIndex = 0;
+    floorGenerator = createFloorGenerator({ seed: activeSeed, floorIndex, content });
+    rooms = [structuredClone(template)];
+    currentIndex = 0;
+    emitFloorChanged();
+    enterRoom(0, 'down');
+    return true;
+  }
+
   bus.on('state:changed', ({ from, to }) => {
     if (from === STATES.MENU && to === STATES.SURFACE) {
+      if (pendingDevRoomId) {
+        const id = pendingDevRoomId;
+        pendingDevRoomId = null;
+        if (startDevRoom(id)) return;
+      }
       if (hasPresetRooms && floorIndex === 0) {
         emitFloorChanged();
         enterRoom(0, 'down');

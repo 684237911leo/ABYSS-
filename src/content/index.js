@@ -25,16 +25,12 @@ export const DEFAULT_ROOM_SEQUENCE = Object.freeze([
   combatHall,
 ]);
 
-export const ALL_ROOM_TEMPLATES = Object.freeze([
-  safeEntry,
-  trapCorridor,
-  combatHall,
-  puzzleChamber,
-  descentShaft,
-  descentEntry,
-  descentWell,
-  descentDeep,
-]);
+// Копилка комнат: любой JSON, положенный в src/content/rooms/, попадает в пул автоматически.
+// Порядок — по имени файла, чтобы список в режиме разработчика не менялся между сборками.
+const roomFiles = import.meta.glob('./rooms/*.json', { eager: true, import: 'default' });
+const poolRooms = Object.keys(roomFiles).sort().map((k) => roomFiles[k]);
+
+export const ALL_ROOM_TEMPLATES = Object.freeze(poolRooms);
 
 // Собирает последовательность комнат из явного списка шаблонов (без мутации исходных JSON).
 export function buildFloor(templates = DEFAULT_ROOM_SEQUENCE) {
