@@ -7,7 +7,9 @@ const GEAR_ORDER = ['legs', 'body', 'head', 'feet', 'hand_main'];
 
 // Слои тела в порядке из body.json; позже слои перекрывают ранние.
 export function bodyLayers(body) {
-  return body.shapes.map((s) => ({ id: s.id, mat: s.material, cells: rasterize(s) }));
+  const shapes = body.shapes.map((s) => ({ id: s.id, mat: s.material, cells: rasterize(s) }));
+  const details = (body.details ?? []).map((d) => ({ id: d.id, mat: d.material, cells: d.cells }));
+  return [...shapes, ...details];
 }
 
 // Слои надетых вещей. grow — расширение фигуры части на n клеток (одежда «+1 px»).

@@ -2,7 +2,7 @@
 // Чистые функции, без Canvas.
 
 export const SLOTS = Object.freeze(['head', 'body', 'legs', 'feet', 'hand_main']);
-const KINDS = Object.freeze(['rect', 'ellipse', 'capsule']);
+const KINDS = Object.freeze(['rect', 'ellipse', 'capsule', 'polygon']);
 
 export function validateCharacter(body, gear, loadout, palette) {
   const errors = [];
@@ -13,6 +13,12 @@ export function validateCharacter(body, gear, loadout, palette) {
   for (const shape of body.shapes) {
     if (!KINDS.includes(shape.kind)) errors.push(`character.body.${shape.id}: неизвестная фигура «${shape.kind}»`);
     if (!ramps[shape.material]) errors.push(`character.body.${shape.id}: нет палитры «${shape.material}»`);
+    if (shape.kind === 'polygon' && (!Array.isArray(shape.points) || shape.points.length < 3)) {
+      errors.push(`character.body.${shape.id}: у многоугольника нужно не меньше 3 точек`);
+    }
+  }
+  for (const d of body.details ?? []) {
+    if (!ramps[d.material]) errors.push(`character.body.details.${d.id}: нет палитры «${d.material}»`);
   }
 
   for (const [slot, parts] of Object.entries(body.slots)) {

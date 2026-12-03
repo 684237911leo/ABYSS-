@@ -42,6 +42,26 @@ export function rasterize(shape) {
     }
     return cells;
   }
+  if (shape.kind === 'polygon') {
+    // Точка внутри многоугольника (метод чётности по лучу), проверяем центр клетки.
+    const pts = shape.points;
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+      for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
+        const px = x + 0.5;
+        const py = y + 0.5;
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const [xi, yi] = pts[i];
+          const [xj, yj] = pts[j];
+          if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+        }
+        if (inside) cells.push([x, y]);
+      }
+    }
+    return cells;
+  }
   throw new Error(`неизвестная фигура: ${shape.kind}`);
 }
 
@@ -96,6 +116,9 @@ export function renderSprite(layers, palette, width, height) {
         let level = 1;
         if (lit && !shadow) level = 2;
         else if (shadow && !lit) level = 0;
+        // Объём: клетка, которая далеко от света (второй пиксель), темнее; край на свету — светлее.
+        const deepLit = at(x - 2, y) === null || at(x, y - 2) === null;
+        if (level === 1 && !deepLit && !lit) level = 0;
         if (lit && at(x - 1, y - 1) === null) level = 3;
         const ramp = palette.ramps[m];
         if (!ramp) throw new Error(`нет палитры для материала «${m}»`);
