@@ -11,30 +11,52 @@ export function initWorldView({ bus, content }) {
     if (state !== STATES.SURFACE || !room) return;
     const { width, height } = room.size;
 
-    for (let x = 0; x <= width; x += 100) r.line(x, 0, x, height, 'rgba(255,255,255,0.06)');
-    for (let y = 0; y <= height; y += 100) r.line(0, y, width, y, 'rgba(255,255,255,0.06)');
-    r.strokeRect(0, 0, width, height, '#5c6bc0', 3);
+    // Фон комнаты и лёгкая сетка для ощущения движения камеры.
+    r.rect(0, 0, width, height, '#131722');
+    for (let x = 0; x <= width; x += 80) r.line(x, 0, x, height, '#1b2030');
+    for (let y = 0; y <= height; y += 80) r.line(0, y, width, y, '#1b2030');
 
-    for (const o of room.obstacles) {
-      r.rect(o.x, o.y, o.w, o.h, '#37474f');
-    }
+    // Границы комнаты.
+    r.strokeRect(0, 0, width, height, '#323a4e', 3);
 
+    // Точка входа (слева/в начале).
     if (room.entry) {
-      r.rect(room.entry.x, room.entry.y, room.entry.w, room.entry.h, 'rgba(79, 195, 247, 0.25)');
-      r.strokeRect(room.entry.x, room.entry.y, room.entry.w, room.entry.h, '#4fc3f7', 2);
+      const e = room.entry;
+      r.rect(e.x, e.y, e.w, e.h, 'rgba(102, 187, 106, 0.22)');
+      r.strokeRect(e.x, e.y, e.w, e.h, '#66bb6a', 2);
     }
 
+    // Точка выхода в следующую комнату (отсутствует в комнатах типа "descent").
     if (room.exit) {
-      r.rect(room.exit.x, room.exit.y, room.exit.w, room.exit.h, 'rgba(102, 187, 106, 0.25)');
-      r.strokeRect(room.exit.x, room.exit.y, room.exit.w, room.exit.h, '#66bb6a', 2);
+      const ex = room.exit;
+      r.rect(ex.x, ex.y, ex.w, ex.h, 'rgba(66, 165, 245, 0.22)');
+      r.strokeRect(ex.x, ex.y, ex.w, ex.h, '#42a5f5', 2);
     }
 
+    // Лестница наверх (обратный переход в предыдущую комнату).
     if (room.ladder) {
-      r.rect(room.ladder.x, room.ladder.y, room.ladder.w, room.ladder.h, 'rgba(255, 202, 40, 0.22)');
-      r.strokeRect(room.ladder.x, room.ladder.y, room.ladder.w, room.ladder.h, '#ffca28', 2);
-      for (let y = room.ladder.y + 12; y < room.ladder.y + room.ladder.h; y += 14) {
-        r.line(room.ladder.x, y, room.ladder.x + room.ladder.w, y, '#ffca28', 2);
+      const ld = room.ladder;
+      r.rect(ld.x, ld.y, ld.w, ld.h, 'rgba(255, 202, 40, 0.2)');
+      r.strokeRect(ld.x, ld.y, ld.w, ld.h, '#ffca28', 2);
+      for (let ry = ld.y + 16; ry < ld.y + ld.h; ry += 20) {
+        r.line(ld.x + 4, ry, ld.x + ld.w - 4, ry, '#ffca28', 2);
       }
+    }
+
+    // Лестница вниз на следующий этаж (только в комнатах типа "descent").
+    if (room.descent) {
+      const ds = room.descent;
+      r.rect(ds.x, ds.y, ds.w, ds.h, 'rgba(239, 83, 80, 0.24)');
+      r.strokeRect(ds.x, ds.y, ds.w, ds.h, '#ef5350', 2);
+      for (let ry = ds.y + 16; ry < ds.y + ds.h; ry += 20) {
+        r.line(ds.x + 4, ry, ds.x + ds.w - 4, ry, '#ef5350', 2);
+      }
+    }
+
+    // Препятствия и платформы.
+    for (const o of room.obstacles || []) {
+      r.rect(o.x, o.y, o.w, o.h, '#2a3142');
+      r.strokeRect(o.x, o.y, o.w, o.h, '#454f69', 1.5);
     }
   });
 }

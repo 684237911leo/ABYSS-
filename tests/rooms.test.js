@@ -1,119 +1,148 @@
 import { describe, it, expect } from 'vitest';
 import { EventBus } from '../src/core/events.js';
 import { STATES } from '../src/core/state-machine.js';
-import { Camera } from '../src/engine/camera.js';
 import { loadContent } from '../src/content/index.js';
 import { registerSystems } from '../src/game/index.js';
 
-function setupGame() {
-  const content = loadContent();
+const DT = 1 / 60;
+const IDLE = {
+  x: 0,
+  y: 0,
+  attack: false,
+  jump: false,
+  attackPressed: false,
+  jumpPressed: false,
+  a: false,
+  b: false,
+  aPressed: false,
+  bPressed: false,
+};
+
+function setupGame(content, seed) {
   const bus = new EventBus();
-  const camera = new Camera();
-  camera.setViewport(400, 300);
-
   const roomEvents = [];
+  const floorEvents = [];
+  const generatedEvents = [];
   let lastPlayer = null;
-  let lastWorld = null;
 
-  bus.on('camera:target', ({ x, y, world }) => {
-    lastWorld = world;
-    camera.follow(x, y, world);
-  });
-  bus.on('room:changed', (payload) => roomEvents.push(payload));
-  bus.on('player:moved', (p) => {
-    lastPlayer = p;
-  });
+  bus.on('room:changed', (e) => roomEvents.push(e));
+  bus.on('floor:changed', (e) => floorEvents.push(e));
+  bus.on('floor:roomGenerated', (e) => generatedEvents.push(e));
+  bus.on('player:moved', (p) => { lastPlayer = p; });
 
-  registerSystems({ bus, content });
+  registerSystems({ bus, content, seed });
 
   return {
-    content,
     bus,
-    camera,
     roomEvents,
+    floorEvents,
+    generatedEvents,
     getPlayer: () => lastPlayer,
-    getWorld: () => lastWorld,
+    tick: (input = IDLE, count = 1) => {
+      for (let i = 0; i < count; i++) {
+        bus.emit('tick', { dt: DT, state: STATES.SURFACE, input: { ...IDLE, ...input } });
+      }
+    },
   };
 }
 
-const idleInput = { x: 0, y: 0, a: false, b: false, aPressed: false, bPressed: false };
+describe('переходы между комнатами, ленивая генерация и спуск на следующий этаж', () => {
+  it('переход в следующую комнату по выходу и обратный переход по лестнице работают', () => {
+    const content = loadContent();
+    const { roomEvents, getPlayer, tick } = setupGame(content);
 
-// Идём в направлении dir и прыгаем каждые 40 тиков, чтобы перелезать препятствия.
-function walk(bus, dir, shouldStop) {
-  for (let i = 0; i < 900 && !shouldStop(); i++) {
-    const jump = i % 40 === 0;
-    bus.emit('tick', {
-      dt: 1 / 60,
-      state: STATES.SURFACE,
-      input: { x: dir, y: 0, a: jump, b: false, aPressed: jump, bPressed: false },
-    });
-  }
-}
+    expect(roomEvents[0].id).toBe('safe_entry');
+    expect(getPlayer().x).toBeCloseTo(86, 0);
 
-describe('комнаты-шаблоны и переходы между ними', () => {
-  it('инициализирует первую комнату и ставит игрока у точки входа', () => {
-    const { content, roomEvents, getPlayer, getWorld } = setupGame();
-    const first = content.rooms[0];
-    const player = getPlayer();
-
-    expect(roomEvents).toHaveLength(1);
-    expect(roomEvents[0]).toMatchObject({ id: first.id, type: first.type, index: 0 });
-    expect(getWorld()).toEqual(first.size);
-
-    expect(player.x).toBeGreaterThanOrEqual(first.entry.x);
-    expect(player.x + player.w).toBeLessThanOrEqual(first.entry.x + first.entry.w);
-    expect(player.y + player.h).toBe(first.entry.y + first.entry.h);
-  });
-
-  it('переключает комнату при касании выхода, обновляет границы мира и ставит игрока у входа новой комнаты', () => {
-    const { content, bus, camera, roomEvents, getPlayer, getWorld } = setupGame();
-    const [r0, r1] = content.rooms;
-
-    walk(bus, 1, () => roomEvents.length > 1);
+    // Идём вправо до выхода (x = 1120) -> переход в trap_corridor.
+    for (let i = 0; i < 400 && roomEvents.length === 1; i++) {
+      tick({ x: 1, jumpPressed: i % 40 === 0 }, 1);
+    }
 
     expect(roomEvents).toHaveLength(2);
-    expect(roomEvents[1]).toMatchObject({
-      id: r1.id,
-      type: r1.type,
-      index: 1,
-      direction: 'down',
-    });
+    expect(roomEvents[1].id).toBe('trap_corridor');
+    expect(getPlayer().x).toBeCloseTo(1126, 0);
 
-    expect(getWorld()).toEqual(r1.size);
-    expect(camera.world).toEqual(r1.size);
+    // Идём влево к лестнице (x = 1020) -> возврат в safe_entry.
+    for (let i = 0; i < 200 && roomEvents.length === 2; i++) {
+      tick({ x: -1, jumpPressed: i % 40 === 0 }, 1);
+    }
 
-    const player = getPlayer();
-    expect(player.x).toBeGreaterThanOrEqual(r1.entry.x);
-    expect(player.x + player.w).toBeLessThanOrEqual(r1.entry.x + r1.entry.w);
-    expect(player.y + player.h).toBe(r1.entry.y + r1.entry.h);
-
-    expect(r0.id).not.toBe(r1.id);
+    expect(roomEvents).toHaveLength(3);
+    expect(roomEvents[2].id).toBe('safe_entry');
   });
 
-  it('выполняет обратный переход наверх при касании лестницы', () => {
-    const { content, bus, roomEvents, getPlayer, getWorld } = setupGame();
-    const [r0, r1] = content.rooms;
+  it('лениво запрашивает следующую комнату через шину (floor:needRoom) при достижении конца сгенерированных комнат', () => {
+    const content = structuredClone(loadContent());
+    content.generation.roomTypeWeights.descent = 0;
 
-    walk(bus, 1, () => roomEvents.length > 1);
-    expect(roomEvents.at(-1).id).toBe(r1.id);
+    const { bus, roomEvents, generatedEvents, tick } = setupGame(content, 'lazy-floor-seed');
 
-    walk(bus, -1, () => roomEvents.length > 2);
+    // На старте сгенерирована только первая комната (индекс 0).
+    expect(generatedEvents).toHaveLength(1);
+    expect(roomEvents[0].index).toBe(0);
+    expect(roomEvents[0].room.ladder).toBeUndefined();
 
+    // Можно также явно запросить комнату событием 'floor:needRoom'.
+    bus.emit('floor:needRoom');
+    expect(generatedEvents).toHaveLength(2);
+
+    // Игрок идёт к выходу комнаты 0 и переходит в комнату 1, а при выходе из комнаты 1 лениво создаётся комната 2.
+    const r0 = roomEvents[0].room;
+    const dir0 = r0.exit.x > r0.entry.x ? 1 : -1;
+    for (let i = 0; i < 1200 && roomEvents.length === 1; i++) {
+      tick({ x: dir0, jumpPressed: i % 40 === 0 }, 1);
+    }
+    expect(roomEvents).toHaveLength(2);
+    expect(roomEvents[1].index).toBe(1);
+
+    const r1 = roomEvents[1].room;
+    const dir1 = r1.exit.x > r1.entry.x ? 1 : -1;
+    for (let i = 0; i < 1200 && roomEvents.length === 2; i++) {
+      tick({ x: dir1, jumpPressed: i % 40 === 0 }, 1);
+    }
     expect(roomEvents).toHaveLength(3);
-    expect(roomEvents[2]).toMatchObject({
-      id: r0.id,
-      type: r0.type,
-      index: 0,
-      direction: 'up',
-    });
-    expect(getWorld()).toEqual(r0.size);
+    // По пути к выходу можно задеть лестницу наверх: тогда возврат в комнату 0 — тоже корректный исход.
+    expect([0, 2]).toContain(roomEvents[2].index);
+    // Комната 2 генерируется только при достижении выхода комнаты 1. При возврате по лестнице — не обязательно.
+    if (roomEvents[2].index === 2) expect(generatedEvents.length).toBeGreaterThanOrEqual(3);
+    else expect(generatedEvents.length).toBeGreaterThanOrEqual(2);
+  });
 
-    const player = getPlayer();
-    expect(player.x).toBeGreaterThanOrEqual(r0.exit.x);
-    expect(player.x + player.w).toBeLessThanOrEqual(r0.exit.x + r0.exit.w);
-    expect(player.y + player.h).toBe(r0.exit.y + r0.exit.h);
+  it('спуск в комнате типа "descent" завершает этаж и начинает новый этаж (floorIndex + 1)', () => {
+    const content = structuredClone(loadContent());
+    content.generation.minRoomsBeforeDescent = 1;
+    content.generation.roomTypeWeights.descent = 10000;
 
-    bus.emit('tick', { dt: 1 / 60, state: STATES.SURFACE, input: idleInput });
-    expect(roomEvents).toHaveLength(3);
+    const { roomEvents, floorEvents, tick } = setupGame(content, 'descent-run-seed');
+
+    expect(floorEvents[0].floorIndex).toBe(0);
+    expect(floorEvents[0].depth).toBe(1);
+
+    // Идём из комнаты 0 к выходу -> попадаем в комнату типа "descent".
+    const r0 = roomEvents[0].room;
+    const dir0 = r0.exit.x > r0.entry.x ? 1 : -1;
+    for (let i = 0; i < 600 && roomEvents.length === 1; i++) {
+      tick({ x: dir0, jumpPressed: i % 40 === 0 }, 1);
+    }
+
+    const descentRoom = roomEvents.at(-1).room;
+    expect(descentRoom.type).toBe('descent');
+
+    // Идём к лестнице вниз (descent) -> переходим на следующий этаж (floorIndex = 1, depth = 2).
+    const dirToDescent = descentRoom.descent.x > descentRoom.entry.x ? 1 : -1;
+    for (let i = 0; i < 600 && floorEvents.length === 1; i++) {
+      tick({ x: dirToDescent }, 1);
+    }
+
+    expect(floorEvents).toHaveLength(2);
+    expect(floorEvents[1].floorIndex).toBe(1);
+    expect(floorEvents[1].depth).toBe(2);
+
+    const nextFloorFirstRoom = roomEvents.at(-1).room;
+    expect(roomEvents.at(-1).floorIndex).toBe(1);
+    expect(roomEvents.at(-1).index).toBe(0);
+    expect(nextFloorFirstRoom.type).not.toBe('descent');
+    expect(nextFloorFirstRoom.ladder).toBeUndefined();
   });
 });

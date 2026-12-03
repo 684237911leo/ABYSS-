@@ -1,0 +1,8 @@
+{
+  "id": "descent_shaft",
+  "type": "descent",
+  "size": { "width": 800, "height": 800 },
+  "entry": { "x": 60, "y": 736, "w": 40, "h": 64 },
+  "descent": { "x": 380, "y": 672, "w": 40, "h": 128 },
+  "obstacles": []
+}

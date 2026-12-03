@@ -1,6 +1,6 @@
-export const CONTENT_SCHEMA_VERSION = 4;
+export const CONTENT_SCHEMA_VERSION = 5;
 
-export const ROOM_TYPES = Object.freeze(['combat', 'trap', 'puzzle', 'safe']);
+export const ROOM_TYPES = Object.freeze(['combat', 'trap', 'puzzle', 'safe', 'descent']);
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const num = (v, min = -Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= min;
@@ -16,11 +16,11 @@ const MOVEMENT_RULES = {
 };
 
 const ATTACK_RULES = {
-  range:    { ok: positive,        hint: 'число > 0 (px)' },
-  height:   { ok: positive,        hint: 'число > 0 (px)' },
-  duration: { ok: positive,        hint: 'число > 0 (с)' },
+  range:    { ok: positive,         hint: 'число > 0 (px)' },
+  height:   { ok: positive,         hint: 'число > 0 (px)' },
+  duration: { ok: positive,         hint: 'число > 0 (с)' },
   cooldown: { ok: (v) => num(v, 0), hint: 'число ≥ 0 (с)' },
-  damage:   { ok: positive,        hint: 'число > 0' },
+  damage:   { ok: positive,         hint: 'число > 0' },
 };
 
 function validateMovement(m, path, err) {
@@ -88,6 +88,81 @@ function validateEnemyDefs(enemies, err) {
   return map;
 }
 
+function validateGeneration(gen, enemyMap, err) {
+  if (!isObj(gen)) {
+    err('generation', 'обязательный объект параметров генерации');
+    return;
+  }
+
+  if (!isObj(gen.roomTypeWeights)) {
+    err('generation.roomTypeWeights', 'обязательный объект весов типов комнат');
+  } else {
+    let totalWeight = 0;
+    for (const [type, weight] of Object.entries(gen.roomTypeWeights)) {
+      if (!ROOM_TYPES.includes(type)) {
+        err(`generation.roomTypeWeights.${type}`, `неизвестный тип комнаты "${type}"`);
+      } else if (!num(weight, 0)) {
+        err(`generation.roomTypeWeights.${type}`, `ожидался вес ≥ 0, получено ${JSON.stringify(weight)}`);
+      } else {
+        totalWeight += weight;
+      }
+    }
+    for (const type of ROOM_TYPES) {
+      if (!(type in gen.roomTypeWeights)) {
+        err(`generation.roomTypeWeights.${type}`, `отсутствует вес для типа комнаты "${type}"`);
+      }
+    }
+    if (totalWeight <= 0) {
+      err('generation.roomTypeWeights', 'сумма весов типов комнат должна быть > 0');
+    }
+  }
+
+  if (gen.minRoomsBeforeDescent !== undefined && (!Number.isInteger(gen.minRoomsBeforeDescent) || gen.minRoomsBeforeDescent < 1)) {
+    err('generation.minRoomsBeforeDescent', 'ожидалось целое число ≥ 1');
+  }
+
+  if (gen.ladderChance !== undefined && (!num(gen.ladderChance, 0) || gen.ladderChance > 1)) {
+    err('generation.ladderChance', 'ожидалось число от 0 до 1');
+  }
+
+  if (gen.enemySpawn !== undefined) {
+    const es = gen.enemySpawn;
+    if (!isObj(es)) {
+      err('generation.enemySpawn', 'ожидался объект настроек спавна врагов');
+      return;
+    }
+    if (es.weights !== undefined) {
+      if (!isObj(es.weights)) {
+        err('generation.enemySpawn.weights', 'ожидался объект весов врагов');
+      } else {
+        for (const [enemyId, w] of Object.entries(es.weights)) {
+          if (!enemyMap.has(enemyId)) {
+            err(`generation.enemySpawn.weights.${enemyId}`, `неизвестный тип врага "${enemyId}"`);
+          }
+          if (!num(w, 0)) {
+            err(`generation.enemySpawn.weights.${enemyId}`, 'ожидался вес ≥ 0');
+          }
+        }
+      }
+    }
+    if (es.countByRoomType !== undefined) {
+      if (!isObj(es.countByRoomType)) {
+        err('generation.enemySpawn.countByRoomType', 'ожидался объект диапазонов количества врагов');
+      } else {
+        for (const [type, range] of Object.entries(es.countByRoomType)) {
+          if (!ROOM_TYPES.includes(type)) {
+            err(`generation.enemySpawn.countByRoomType.${type}`, `неизвестный тип комнаты "${type}"`);
+            continue;
+          }
+          if (!isObj(range) || !Number.isInteger(range.min) || !Number.isInteger(range.max) || range.min < 0 || range.max < range.min) {
+            err(`generation.enemySpawn.countByRoomType.${type}`, 'ожидалось {min, max} целых чисел 0 ≤ min ≤ max');
+          }
+        }
+      }
+    }
+  }
+}
+
 // Прямоугольник {x, y, w, h} целиком внутри области [0..W] x [0..H].
 const insideBounds = (r, W, H) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H;
 
@@ -104,8 +179,9 @@ function validateRect(r, path, W, H, sizeOk, err, label = 'прямоуголь�
   return true;
 }
 
-function validateRoom(room, index, roomIds, prevRoom, enemyMap, err) {
-  const p = `rooms[${index}]`;
+export function validateRoom(room, index, roomIds, prevRoom, enemyMap, err, options = {}) {
+  const { prefix = 'rooms', isSequence = true } = options;
+  const p = `${prefix}[${index}]`;
   if (!isObj(room)) {
     err(p, 'ожидался объект комнаты');
     return;
@@ -123,6 +199,8 @@ function validateRoom(room, index, roomIds, prevRoom, enemyMap, err) {
     err(`${p}.type`, `ожидалось одно из [${ROOM_TYPES.join(', ')}], получено ${JSON.stringify(room.type)}`);
   }
 
+  const isDescent = room.type === 'descent';
+
   let sizeOk = false;
   if (!isObj(room.size)) {
     err(`${p}.size`, 'обязательный объект {width, height}');
@@ -139,16 +217,51 @@ function validateRoom(room, index, roomIds, prevRoom, enemyMap, err) {
     ? validateRect(room.entry, `${p}.entry`, W, H, sizeOk, err, 'точка входа')
     : (err(`${p}.entry`, 'обязательная точка входа {x, y, w>0, h>0}'), false);
 
-  if (room.exit !== undefined) {
-    validateRect(room.exit, `${p}.exit`, W, H, sizeOk, err, 'точка выхода');
+  if (isDescent) {
+    if (isSequence && index === 0) {
+      err(`${p}.type`, 'первая комната этажа не может быть типа "descent"');
+    }
+    if (room.descent !== undefined) {
+      validateRect(room.descent, `${p}.descent`, W, H, sizeOk, err, 'лестница вниз');
+    } else {
+      err(`${p}.descent`, 'обязательная лестница вниз {x, y, w>0, h>0} для комнаты типа "descent"');
+    }
+    if (room.exit !== undefined) {
+      err(`${p}.exit`, 'комната типа "descent" не должна иметь exit');
+    }
+    if (room.ladder !== undefined) {
+      err(`${p}.ladder`, 'комната типа "descent" не должна иметь лестницу наверх (ladder)');
+    }
+    if (room.obstacles !== undefined && (!Array.isArray(room.obstacles) || room.obstacles.length > 0)) {
+      err(`${p}.obstacles`, 'комната типа "descent" не должна содержать препятствий');
+    }
+    if (room.enemies !== undefined && (!Array.isArray(room.enemies) || room.enemies.length > 0)) {
+      err(`${p}.enemies`, 'комната типа "descent" не должна содержать врагов');
+    }
   } else {
-    err(`${p}.exit`, 'обязательная точка выхода {x, y, w>0, h>0}');
-  }
+    if (room.exit !== undefined) {
+      validateRect(room.exit, `${p}.exit`, W, H, sizeOk, err, 'точка выхода');
+    } else {
+      err(`${p}.exit`, 'обязательная точка выхода {x, y, w>0, h>0}');
+    }
 
-  if (room.ladder !== undefined) {
-    validateRect(room.ladder, `${p}.ladder`, W, H, sizeOk, err, 'лестница');
-    if (index === 0) {
-      err(`${p}.ladder`, 'лестница наверх недопустима в первой комнате последовательности');
+    if (room.descent !== undefined) {
+      err(`${p}.descent`, 'лестница вниз (descent) допустима только в комнате типа "descent"');
+    }
+
+    if (room.ladder !== undefined) {
+      validateRect(room.ladder, `${p}.ladder`, W, H, sizeOk, err, 'лестница');
+      if (isSequence && index === 0) {
+        err(`${p}.ladder`, 'лестница наверх недопустима в первой комнате последовательности');
+      }
+    }
+
+    if (!Array.isArray(room.obstacles)) {
+      err(`${p}.obstacles`, 'обязательный массив');
+    } else {
+      room.obstacles.forEach((o, i) => {
+        validateRect(o, `${p}.obstacles[${i}]`, W, H, sizeOk, err, 'препятствие');
+      });
     }
   }
 
@@ -161,15 +274,7 @@ function validateRoom(room, index, roomIds, prevRoom, enemyMap, err) {
     }
   }
 
-  if (!Array.isArray(room.obstacles)) {
-    err(`${p}.obstacles`, 'обязательный массив');
-  } else {
-    room.obstacles.forEach((o, i) => {
-      validateRect(o, `${p}.obstacles[${i}]`, W, H, sizeOk, err, 'препятствие');
-    });
-  }
-
-  if (room.enemies !== undefined) {
+  if (!isDescent && room.enemies !== undefined) {
     if (!Array.isArray(room.enemies)) {
       err(`${p}.enemies`, 'ожидался массив врагов');
     } else {
@@ -216,6 +321,7 @@ export function validateContent(d) {
   }
 
   const enemyMap = validateEnemyDefs(d.enemies, err);
+  validateGeneration(d.generation, enemyMap, err);
 
   if (!Array.isArray(d.entities)) {
     err('entities', 'обязательный массив');
@@ -249,12 +355,23 @@ export function validateContent(d) {
     if (players !== 1) err('entities', `нужна ровно одна сущность с role="player", найдено ${players}`);
   }
 
+  if (d.roomTemplates !== undefined) {
+    if (!Array.isArray(d.roomTemplates) || d.roomTemplates.length === 0) {
+      err('roomTemplates', 'ожидался непустой массив шаблонов комнат');
+    } else {
+      const tplIds = new Set();
+      d.roomTemplates.forEach((tpl, i) => {
+        validateRoom(tpl, i, tplIds, null, enemyMap, err, { prefix: 'roomTemplates', isSequence: false });
+      });
+    }
+  }
+
   if (!Array.isArray(d.rooms) || d.rooms.length === 0) {
-    err('rooms', 'ожидался непустой массив шаблонов комнат');
+    err('rooms', 'ожидался непустой массив комнат');
   } else {
     const roomIds = new Set();
     d.rooms.forEach((room, i) => {
-      validateRoom(room, i, roomIds, i > 0 ? d.rooms[i - 1] : null, enemyMap, err);
+      validateRoom(room, i, roomIds, i > 0 ? d.rooms[i - 1] : null, enemyMap, err, { prefix: 'rooms', isSequence: true });
     });
   }
 

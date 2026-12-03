@@ -1,5 +1,6 @@
 import { STATES } from '../core/state-machine.js';
 import { overlaps } from '../engine/collision.js';
+import { createFloorGenerator } from './floor-generator.js';
 
 function spawnPointFor(zone, playerSize) {
   return {
@@ -8,36 +9,96 @@ function spawnPointFor(zone, playerSize) {
   };
 }
 
-export function initRoomSystem({ bus, content }) {
-  const { rooms } = content;
+export function initRoomSystem({ bus, content, seed }) {
   const playerDef = content.entities.find((e) => e.role === 'player');
   const playerSize = playerDef.size;
 
+  const hasExplicitSeed = seed !== undefined || content.seed !== undefined;
+  const activeSeed = seed ?? content.seed ?? 1;
+  const hasPresetRooms = !hasExplicitSeed && Array.isArray(content.rooms) && content.rooms.length > 0;
+
+  let floorIndex = 0;
+  let rooms = hasPresetRooms ? [...content.rooms] : [];
+  let floorGenerator = createFloorGenerator({ seed: activeSeed, floorIndex, content });
   let currentIndex = 0;
-  let blockedTrigger = null; // 'exit' | 'ladder' | null — защита от мгновенного повторного срабатывания
+  let blockedTrigger = null; // 'exit' | 'ladder' | 'descent' | null
 
   const currentRoom = () => rooms[currentIndex];
+
+  function emitFloorChanged() {
+    bus.emit('floor:changed', {
+      seed: activeSeed,
+      floorIndex,
+      depth: floorIndex + 1,
+    });
+  }
+
+  function generateNextRoom() {
+    const room = floorGenerator.nextRoom();
+    if (!room) return null;
+    rooms.push(room);
+    bus.emit('floor:roomGenerated', {
+      floorIndex,
+      index: rooms.length - 1,
+      room,
+    });
+    return room;
+  }
 
   function enterRoom(index, direction) {
     currentIndex = index;
     const room = currentRoom();
-    const arrivalZone = direction === 'up' ? room.exit : room.entry;
-    blockedTrigger = direction === 'up' ? 'exit' : 'ladder';
+    if (!room) return;
+
+    const arrivalZone = direction === 'up' && room.exit ? room.exit : room.entry;
+    if (direction === 'up') {
+      blockedTrigger = 'exit';
+    } else if (room.ladder) {
+      blockedTrigger = 'ladder';
+    } else if (room.descent) {
+      blockedTrigger = 'descent';
+    } else {
+      blockedTrigger = null;
+    }
 
     const spawn = spawnPointFor(arrivalZone, playerSize);
     bus.emit('room:changed', {
       id: room.id,
       type: room.type,
       index: currentIndex,
+      floorIndex,
+      depth: floorIndex + 1,
       room,
       direction,
     });
     bus.emit('player:spawn', { ...spawn, room });
   }
 
-  bus.on('state:changed', ({ to }) => {
-    if (to === STATES.SURFACE && currentIndex === 0) {
+  function startFloor(nextFloorIndex) {
+    floorIndex = nextFloorIndex;
+    floorGenerator = createFloorGenerator({ seed: activeSeed, floorIndex, content });
+    rooms = [];
+    currentIndex = 0;
+    emitFloorChanged();
+    bus.emit('floor:needRoom', { floorIndex, index: 0 });
+    if (rooms.length > 0) {
       enterRoom(0, 'down');
+    }
+  }
+
+  // Запрос следующей комнаты через шину событий (ленивая генерация по мере прохождения этажа).
+  bus.on('floor:needRoom', () => {
+    generateNextRoom();
+  });
+
+  bus.on('state:changed', ({ from, to }) => {
+    if (from === STATES.MENU && to === STATES.SURFACE) {
+      if (hasPresetRooms && floorIndex === 0) {
+        emitFloorChanged();
+        enterRoom(0, 'down');
+      } else {
+        startFloor(0);
+      }
     }
   });
 
@@ -45,19 +106,32 @@ export function initRoomSystem({ bus, content }) {
     const room = currentRoom();
     if (!room) return;
 
-    if (blockedTrigger === 'exit' && !overlaps(player, room.exit)) {
+    if (blockedTrigger === 'exit' && (!room.exit || !overlaps(player, room.exit))) {
       blockedTrigger = null;
     } else if (blockedTrigger === 'ladder' && (!room.ladder || !overlaps(player, room.ladder))) {
       blockedTrigger = null;
+    } else if (blockedTrigger === 'descent' && (!room.descent || !overlaps(player, room.descent))) {
+      blockedTrigger = null;
     }
 
-    if (blockedTrigger !== 'exit' && overlaps(player, room.exit)) {
+    // Лестница вниз на следующий этаж в комнате типа "descent".
+    if (room.descent && blockedTrigger !== 'descent' && overlaps(player, room.descent)) {
+      startFloor(floorIndex + 1);
+      return;
+    }
+
+    // Горизонтальный выход в следующую комнату текущего этажа.
+    if (room.exit && blockedTrigger !== 'exit' && overlaps(player, room.exit)) {
+      if (currentIndex + 1 >= rooms.length) {
+        bus.emit('floor:needRoom', { floorIndex, index: rooms.length });
+      }
       if (currentIndex + 1 < rooms.length) {
         enterRoom(currentIndex + 1, 'down');
       }
       return;
     }
 
+    // Лестница наверх в предыдущую комнату этажа.
     if (room.ladder && blockedTrigger !== 'ladder' && overlaps(player, room.ladder)) {
       if (currentIndex > 0) {
         enterRoom(currentIndex - 1, 'up');
@@ -65,6 +139,11 @@ export function initRoomSystem({ bus, content }) {
     }
   });
 
-  // Инициализация начальной комнаты при запуске систем.
-  enterRoom(0, 'down');
+  // Инициализация начального этажа и первой комнаты.
+  if (hasPresetRooms) {
+    emitFloorChanged();
+    enterRoom(0, 'down');
+  } else {
+    startFloor(0);
+  }
 }

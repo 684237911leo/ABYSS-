@@ -5,7 +5,7 @@ import { validateContent } from '../src/content/validate.js';
 const clone = () => structuredClone(createContent());
 
 describe('схема контента', () => {
-  it('принимает валидный контент с комнатами и врагами и отклоняет испорченный с понятными ошибками', () => {
+  it('принимает валидный контент с комнатами, весами и врагами и отклоняет испорченный с понятными ошибками', () => {
     const valid = createContent();
     expect(validateContent(valid)).toEqual([]);
     expect(() => loadContent()).not.toThrow();
@@ -63,6 +63,72 @@ describe('схема контента', () => {
     const firstLadder = clone();
     firstLadder.rooms[0].ladder = { x: 200, y: 672, w: 40, h: 128 };
     expect(validateContent(firstLadder).join('\n')).toMatch(/rooms\[0\]\.ladder/);
+  });
+
+  it('принимает валидную комнату типа "descent" и отклоняет "descent" с лишними элементами или на первом месте', () => {
+    const withDescent = clone();
+    const lastExit = withDescent.rooms.at(-1).exit;
+    withDescent.rooms.push({
+      id: 'final_descent',
+      type: 'descent',
+      size: { width: lastExit.x + 200, height: 800 },
+      entry: { x: lastExit.x, y: lastExit.y, w: 40, h: 64 },
+      descent: { x: 380, y: 672, w: 40, h: 128 },
+      obstacles: [],
+    });
+    expect(validateContent(withDescent)).toEqual([]);
+
+    const descentWithExit = clone();
+    const exit2 = descentWithExit.rooms.at(-1).exit;
+    descentWithExit.rooms.push({
+      id: 'bad_descent_exit',
+      type: 'descent',
+      size: { width: 800, height: 800 },
+      entry: { x: exit2.x, y: exit2.y, w: 40, h: 64 },
+      exit: { x: 700, y: 736, w: 40, h: 64 },
+      descent: { x: 380, y: 672, w: 40, h: 128 },
+      obstacles: [],
+    });
+    expect(validateContent(descentWithExit).join('\n')).toMatch(/exit/);
+
+    const descentWithEnemies = clone();
+    descentWithEnemies.rooms.push({
+      id: 'bad_descent_enemies',
+      type: 'descent',
+      size: { width: 800, height: 800 },
+      entry: { x: exit2.x, y: exit2.y, w: 40, h: 64 },
+      descent: { x: 380, y: 672, w: 40, h: 128 },
+      obstacles: [],
+      enemies: [{ type: 'crawler', x: 200, y: 772 }],
+    });
+    expect(validateContent(descentWithEnemies).join('\n')).toMatch(/enemies/);
+
+    const descentFirst = clone();
+    descentFirst.rooms = [{
+      id: 'descent_first',
+      type: 'descent',
+      size: { width: 800, height: 800 },
+      entry: { x: 80, y: 736, w: 40, h: 64 },
+      descent: { x: 380, y: 672, w: 40, h: 128 },
+      obstacles: [],
+    }];
+    expect(validateContent(descentFirst).join('\n')).toMatch(/rooms\[0\]\.type/);
+  });
+
+  it('отклоняет неизвестные или отрицательные веса в параметрах генерации', () => {
+    const unknownWeight = clone();
+    unknownWeight.generation.roomTypeWeights.secret_vault = 10;
+    expect(validateContent(unknownWeight).join('\n')).toMatch(/generation\.roomTypeWeights\.secret_vault/);
+
+    const negativeWeight = clone();
+    negativeWeight.generation.roomTypeWeights.combat = -5;
+    expect(validateContent(negativeWeight).join('\n')).toMatch(/generation\.roomTypeWeights\.combat/);
+
+    const zeroAllWeights = clone();
+    for (const k of Object.keys(zeroAllWeights.generation.roomTypeWeights)) {
+      zeroAllWeights.generation.roomTypeWeights[k] = 0;
+    }
+    expect(validateContent(zeroAllWeights).join('\n')).toMatch(/сумма весов/);
   });
 
   it('отклоняет врага без описания или с отрицательным/нулевым здоровьем', () => {
