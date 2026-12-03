@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { createContent, loadContent, ContentError } from '../src/content/index.js';
+import { loadContent, ContentError } from '../src/content/index.js';
+import { createFixtureContent, loadFixtureContent } from './fixtures/content.js';
 import { validateContent } from '../src/content/validate.js';
 
-const clone = () => structuredClone(createContent());
+const clone = () => structuredClone(createFixtureContent());
 
 describe('схема контента', () => {
   it('принимает валидный контент с комнатами, весами и врагами и отклоняет испорченный с понятными ошибками', () => {
-    const valid = createContent();
+    const valid = createFixtureContent();
     expect(validateContent(valid)).toEqual([]);
-    expect(() => loadContent()).not.toThrow();
+    expect(() => loadFixtureContent()).not.toThrow();
 
     const broken = clone();
     broken.entities[0].speed = 'быстро';

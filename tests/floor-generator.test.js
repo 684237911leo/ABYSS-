@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loadContent } from '../src/content/index.js';
+import { loadFixtureContent } from './fixtures/content.js';
 import { STITCH_EDGE } from '../src/content/validate.js';
 import { createFloorGenerator } from '../src/game/floor-generator.js';
 
@@ -15,7 +15,7 @@ function collectRooms(generator, maxSteps = 50) {
 
 describe('генератор этажа по сиду', () => {
   it('одинаковый сид и индекс этажа дают идентичную последовательность комнат и врагов', () => {
-    const content = loadContent();
+    const content = loadFixtureContent();
     const genA = createFloorGenerator({ seed: 'abyss-seed-42', floorIndex: 3, content });
     const genB = createFloorGenerator({ seed: 'abyss-seed-42', floorIndex: 3, content });
 
@@ -27,7 +27,7 @@ describe('генератор этажа по сиду', () => {
   });
 
   it('разные сиды (или разные индексы этажа) дают разные последовательности комнат', () => {
-    const content = loadContent();
+    const content = loadFixtureContent();
     const signatures = new Set();
 
     for (let s = 1; s <= 15; s++) {
@@ -44,7 +44,7 @@ describe('генератор этажа по сиду', () => {
   });
 
   it('первая комната этажа никогда не имеет лестницу наверх (ladder) и не является descent на множестве сидов', () => {
-    const content = loadContent();
+    const content = loadFixtureContent();
 
     for (let i = 0; i < 120; i++) {
       const gen = createFloorGenerator({ seed: `check-first-${i}`, floorIndex: i % 7, content });
@@ -56,7 +56,7 @@ describe('генератор этажа по сиду', () => {
   });
 
   it('найденная лестница наверх (ladder) не останавливает генерацию этажа', () => {
-    const content = structuredClone(loadContent());
+    const content = structuredClone(loadFixtureContent());
     // Гарантируем появление ladder начиная со второй комнаты.
     content.generation.ladderChance = 1;
     content.generation.roomTypeWeights.descent = 0;
@@ -75,7 +75,7 @@ describe('генератор этажа по сиду', () => {
   });
 
   it('комната типа "descent" содержит только геометрию, точку входа и лестницу вниз', () => {
-    const content = structuredClone(loadContent());
+    const content = structuredClone(loadFixtureContent());
     content.generation.minRoomsBeforeDescent = 1;
     content.generation.roomTypeWeights.descent = 1000;
 
@@ -98,7 +98,7 @@ describe('генератор этажа по сиду', () => {
   });
 
   it('стыковка по краям соблюдается на всём этаже: вход следующей у левого края, выход предыдущей у правого', () => {
-    const content = loadContent();
+    const content = loadFixtureContent();
 
     for (let s = 0; s < 30; s++) {
       const gen = createFloorGenerator({ seed: `stitch-${s}`, floorIndex: s, content });
