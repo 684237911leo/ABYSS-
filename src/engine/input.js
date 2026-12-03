@@ -10,6 +10,7 @@ export class Input {
     this.keys = new Set();
     this.prevAttack = false;
     this.prevJump = false;
+    this.debugEdge = false; // нажатие отладочной кнопки «КОЛ» с прошлого чтения
 
     // Состояние касаний: id -> { kind: 'stick' | 'btnA' | 'btnB', startX, startY, curX, curY }
     this.pointers = new Map();
@@ -40,6 +41,7 @@ export class Input {
       stick: { x: 96, y: h - 96, r: STICK_RADIUS },
       btnA: { x: w - 76, y: h - 84, r: BTN_RADIUS },
       btnB: { x: w - 156, y: h - 124, r: BTN_RADIUS },
+      dbg: { x: w - 110, y: 44, r: 20 },
     };
   }
 
@@ -52,7 +54,8 @@ export class Input {
     const p = this._local(e, L.rect);
     const hit = (c, mult = 1.35) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r * mult;
 
-    if (hit(L.btnA)) this.pointers.set(e.pointerId, { kind: 'btnA' });
+    if (hit(L.dbg, 1.6)) this.debugEdge = true;
+    else if (hit(L.btnA)) this.pointers.set(e.pointerId, { kind: 'btnA' });
     else if (hit(L.btnB)) this.pointers.set(e.pointerId, { kind: 'btnB' });
     else if (p.x < L.rect.width * 0.5) {
       this.pointers.set(e.pointerId, { kind: 'stick', startX: p.x, startY: p.y, curX: p.x, curY: p.y });
@@ -93,6 +96,8 @@ export class Input {
     const mag = Math.hypot(x, y);
     if (mag > 1) { x /= mag; y /= mag; }
 
+    const debugPressed = this.debugEdge;
+    this.debugEdge = false;
     const attackPressed = attack && !this.prevAttack;
     const jumpPressed = jump && !this.prevJump;
     this.prevAttack = attack;
@@ -110,6 +115,7 @@ export class Input {
       b: jump,
       aPressed: attackPressed,
       bPressed: jumpPressed,
+      debugPressed,
     };
   }
 
@@ -140,5 +146,8 @@ export class Input {
 
     r.circle(L.btnB.x, L.btnB.y, L.btnB.r, bDown ? 'rgba(100,200,255,0.45)' : 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.3)');
     r.text('B', L.btnB.x, L.btnB.y + 5, { size: 16, align: 'center', color: 'rgba(255,255,255,0.75)' });
+
+    r.circle(L.dbg.x, L.dbg.y, L.dbg.r, 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0.25)');
+    r.text('КОЛ', L.dbg.x, L.dbg.y, { size: 10, align: 'center', color: 'rgba(255,255,255,0.7)' });
   }
 }

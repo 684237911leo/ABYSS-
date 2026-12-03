@@ -15,6 +15,11 @@ function backgroundImage(key) {
 
 export function initWorldView({ bus, content }) {
   let room = content.rooms[0];
+  // Отладка: прямоугольники коллизий видны по умолчанию, кнопка «КОЛ» их прячет и показывает.
+  let showCollisions = true;
+  bus.on('debug:toggleCollisions', () => {
+    showCollisions = !showCollisions;
+  });
 
   bus.on('room:changed', (payload) => {
     if (payload?.room) room = payload.room;
@@ -69,10 +74,12 @@ export function initWorldView({ bus, content }) {
       }
     }
 
-    // Препятствия и платформы.
-    for (const o of room.obstacles || []) {
-      r.rect(o.x, o.y, o.w, o.h, '#2a3142');
-      r.strokeRect(o.x, o.y, o.w, o.h, '#454f69', 1.5);
+    // Препятствия и платформы (коллизии). Можно скрыть кнопкой «КОЛ».
+    if (showCollisions) {
+      for (const o of room.obstacles || []) {
+        r.rect(o.x, o.y, o.w, o.h, '#2a3142');
+        r.strokeRect(o.x, o.y, o.w, o.h, '#454f69', 1.5);
+      }
     }
   });
 }

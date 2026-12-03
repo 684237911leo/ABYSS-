@@ -45,7 +45,9 @@ function boot() {
 
   const loop = new GameLoop({
     update(dt) {
-      bus.emit('tick', { dt, state: sm.current, input: input.read() });
+      const snapshot = input.read();
+      if (snapshot.debugPressed) bus.emit('debug:toggleCollisions');
+      bus.emit('tick', { dt, state: sm.current, input: snapshot });
     },
     render() {
       renderer.beginFrame();
