@@ -37,6 +37,18 @@ export function initPlayerSystem({ bus, content }) {
   });
   const emitHealth = () => bus.emit('player:health', { hp: combat.hp, maxHp: combat.maxHp });
 
+  // Новый забег: здоровье и боевые таймеры в исходном состоянии.
+  bus.on('run:restarted', () => {
+    combat.hp = combat.maxHp;
+    combat.invulnTimer = 0;
+    combat.attackTimer = 0;
+    combat.cooldownTimer = 0;
+    combat.hitIds.clear();
+    knockbackVx = 0;
+    emitHealth();
+    bus.emit('player:moved', snapshot());
+  });
+
   bus.on('room:changed', ({ room }) => {
     solids = room.obstacles;
     world = room.size;

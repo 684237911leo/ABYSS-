@@ -110,6 +110,36 @@ describe('переходы между комнатами, ленивая ген�
     else expect(generatedEvents.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('смерть игрока стирает забег: возврат на первый этаж с полным здоровьем', () => {
+    const content = structuredClone(loadContent());
+    content.generation.minRoomsBeforeDescent = 1;
+    content.generation.roomTypeWeights.descent = 10000;
+
+    const { bus, floorEvents, roomEvents, tick } = setupGame(content, 'death-run-seed');
+    const health = [];
+    const deaths = [];
+    bus.on('player:health', (h) => health.push(h));
+    bus.on('player:died', (e) => deaths.push(e));
+
+    // Сначала спускаемся на второй этаж, чтобы смерть стирала настоящий забег.
+    const r0 = roomEvents[0].room;
+    const dir0 = r0.exit.x > r0.entry.x ? 1 : -1;
+    for (let i = 0; i < 600 && roomEvents.length === 1; i++) tick({ x: dir0, jumpPressed: i % 40 === 0 }, 1);
+    const descentRoom = roomEvents.at(-1).room;
+    const dirToDescent = descentRoom.descent.x > descentRoom.entry.x ? 1 : -1;
+    for (let i = 0; i < 600 && floorEvents.length === 1; i++) tick({ x: dirToDescent }, 1);
+    expect(floorEvents.at(-1).floorIndex).toBe(1);
+
+    // Смертельный контакт: урон больше здоровья.
+    const player = health.at(-1);
+    bus.emit('enemy:contact', { damage: 1000, x: 0, w: 10 });
+
+    expect(deaths).toHaveLength(1);
+    expect(floorEvents.at(-1).floorIndex).toBe(0);
+    expect(roomEvents.at(-1).floorIndex).toBe(0);
+    expect(health.at(-1).hp).toBe(player.maxHp);
+  });
+
   it('спуск в комнате типа "descent" завершает этаж и начинает новый этаж (floorIndex + 1)', () => {
     const content = structuredClone(loadContent());
     content.generation.minRoomsBeforeDescent = 1;

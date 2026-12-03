@@ -92,6 +92,12 @@ export function initRoomSystem({ bus, content, seed }) {
     generateNextRoom();
   });
 
+  // Смерть: забег стирается, игрок возвращается на первый этаж (поверхность).
+  bus.on('player:died', () => {
+    startFloor(0);
+    bus.emit('run:restarted', { floorIndex: 0 });
+  });
+
   bus.on('state:changed', ({ from, to }) => {
     if (from === STATES.MENU && to === STATES.SURFACE) {
       if (hasPresetRooms && floorIndex === 0) {
